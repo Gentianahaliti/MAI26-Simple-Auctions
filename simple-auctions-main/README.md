@@ -7,7 +7,7 @@ En liten startpunkt för kursprojektet i **Test, integration, leverans**. C#/.NE
 Du behöver .NET 10 SDK och MySQL 8.0.16 eller senare (exempelvis MySQL 8.4).
 
 1. Klona repositoryt och gå till projektmappen.
-2. Kör `Database/script.sql` i din SQL-klient. Skriptet skapar databas och tabeller utan att radera befintlig data.
+2. Kör `Database/script.sql` i din SQL-klient. Skriptet skapar databas, tabeller och databaskonton utan att radera befintlig data och är säkert att köra om. Behöver du starta om från början (endast testning) raderar `Database/reset.sql` databasen – kör sedan `script.sql` igen.
 3. Skapa ett separat databaskonto. Kör med ett administratörskonto och välj ett eget lösenord:
 
 ```sql
@@ -36,7 +36,9 @@ API:et kör på `http://localhost:5000` med den medföljande utvecklingsprofilen
 | `Endpoints/` | HTTP, session, grundvalidering och svar |
 | `Repositories/` | Parameteriserad SQL och mappning från MySQL |
 | `Rules/BidRules.cs` | Budregler som kan testas utan databas |
-| `Database/script.sql` | Databas och tre tabeller |
+| `Database/script.sql` | Databas, tabeller, kategori-seed och databaskonton |
+| `Database/seed.sql` | Testdata för testning (idempotent) |
+| `Database/reset.sql` | Full återställning, raderar databasen (endast testning) |
 
 En budläggning går från endpoint till BidRepository, som kontrollerar att auktionen finns, anropar `BidRules.Validate(amount)` och sparar budet. Budreglerna är avsiktligt ofullständiga: studenterna ska undersöka och vidareutveckla dem.
 
