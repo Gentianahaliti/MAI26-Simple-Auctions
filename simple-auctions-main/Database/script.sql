@@ -9,18 +9,23 @@
 --     mysql -u root -p < Database/script.sql
 -- Krav: MySQL 8.0.16+
 --
--- VARNING: Skriptet RADERAR befintlig databas simple_auctions
---          inklusive all data. Databaskontona kontrolleras och
---          skapas endast om de saknas (befintliga lösenord
---          bevaras); behörigheterna reapplikeras alltid. Byt
---          platshållar-lösenorden nedan innan körning.
---          Connection strings checkas aldrig in.
+-- Skriptet är idempotent och icke-destruktivt: databasen,
+-- tabellerna och databaskontona skapas endast om de saknas
+-- och befintlig data bevaras alltid. Säkert att köra om.
+-- Databaskontona kontrolleras och skapas endast om de
+-- saknas (befintliga lösenord bevaras); behörigheterna
+-- reapplikeras alltid. Byt platshållar-lösenorden nedan innan
+-- körning. Connection strings checkas aldrig in.
+--
+-- Obs: skriptet uppdaterar inte schemat på tabeller som
+-- redan finns. För full återställning (raderar all data,
+-- endast för testning) kör i stället Database/reset.sql och
+-- kör sedan detta skript igen.
 -- =============================================================
 
 SET NAMES utf8mb4;
 
-DROP DATABASE IF EXISTS simple_auctions;
-CREATE DATABASE simple_auctions
+CREATE DATABASE IF NOT EXISTS simple_auctions
     CHARACTER SET utf8mb4
     COLLATE utf8mb4_unicode_ci;
 USE simple_auctions;
@@ -31,7 +36,7 @@ USE simple_auctions;
 -- avbrytning av auktion). Sätts via seed/manuellt DB-arbete,
 -- aldrig via API:et.
 -- -------------------------------------------------------------
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
     id            INT AUTO_INCREMENT PRIMARY KEY,
     email         VARCHAR(254)  NOT NULL,
     first_name    VARCHAR(100)  NOT NULL,
@@ -47,7 +52,7 @@ CREATE TABLE users (
 -- startpris per typ. En auktions startpris får inte ligga
 -- under kategorins minimum (valideras av applikationen).
 -- -------------------------------------------------------------
-CREATE TABLE vehicle_categories (
+CREATE TABLE IF NOT EXISTS vehicle_categories (
     id              INT AUTO_INCREMENT PRIMARY KEY,
     name            VARCHAR(50)   NOT NULL,
     min_start_price DECIMAL(12,2) NOT NULL,
@@ -55,17 +60,20 @@ CREATE TABLE vehicle_categories (
     CONSTRAINT ck_vehicle_categories_min CHECK (min_start_price > 0)
 ) ENGINE=InnoDB;
 
+-- Kategori-seed är idempotent: saknade kategorier läggs till,
+-- befintliga får de kanoniska minimipriserna.
 INSERT INTO vehicle_categories (name, min_start_price) VALUES
     ('bilar',        10000.00),
     ('yrkesfordon',  25000.00),
-    ('sportbilar',   50000.00);
+    ('sportbilar',   50000.00)
+ON DUPLICATE KEY UPDATE min_start_price = VALUES(min_start_price);
 
 -- -------------------------------------------------------------
 -- vehicles – fordonet som auktioneras ut. Märke, modell,
 -- beskrivning, årgång och kategori hör till fordonet. Ett fordon
 -- auktioneras ut i högst en auktion (uq_auctions_vehicle).
 -- -------------------------------------------------------------
-CREATE TABLE vehicles (
+CREATE TABLE IF NOT EXISTS vehicles (
     id                  INT AUTO_INCREMENT PRIMARY KEY,
     brand               VARCHAR(100)   NOT NULL COMMENT 'Märke, t.ex. Volvo',
     model               VARCHAR(100)   NOT NULL COMMENT 'Modellnamn, t.ex. V70',
@@ -85,7 +93,7 @@ CREATE TABLE vehicles (
 -- UtcNow >= end_time       => ended
 -- annars                   => active
 -- -------------------------------------------------------------
-CREATE TABLE auctions (
+CREATE TABLE IF NOT EXISTS auctions (
     id           INT AUTO_INCREMENT PRIMARY KEY,
     name         VARCHAR(200)   NOT NULL COMMENT 'Auktionens titel',
     vehicle_id   INT            NOT NULL,
@@ -111,7 +119,7 @@ CREATE TABLE auctions (
 -- bids – öppna bud (engelsk auktion). Vinnaren vid avslut är
 -- budgivaren med högsta belopp; utan bud finns ingen vinnare.
 -- -------------------------------------------------------------
-CREATE TABLE bids (
+CREATE TABLE IF NOT EXISTS bids (
     id         INT AUTO_INCREMENT PRIMARY KEY,
     amount     DECIMAL(12,2) NOT NULL,
     time       DATETIME(6)   NOT NULL COMMENT 'UTC',
