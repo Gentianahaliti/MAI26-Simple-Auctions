@@ -8,15 +8,18 @@ public static class AuctionEndpoints
     public static void MapAuctionEndpoints(this WebApplication app)
     {
         var group = app.MapGroup("/api/auctions");
-        group.MapGet("", async (string? sort, AuctionRepository repository) =>
+        group.MapGet("", async (string? status, string? sort, AuctionRepository repository) =>
         {
             try
             {
-                return Results.Ok(await repository.GetAll(sort ?? "newest"));
+                return Results.Ok(await repository.GetAll(sort ?? "newest", status));
             }
-            catch (ArgumentOutOfRangeException)
+            catch (ArgumentOutOfRangeException exception)
             {
-                return Results.BadRequest(new { message = "Unknown sort option." });
+                string message = exception.ParamName == "status"
+                    ? "Unknown status option."
+                    : "Unknown sort option.";
+                return Results.BadRequest(new { message });
             }
         });
         group.MapGet("/{id:int}", async (int id, AuctionRepository auctions, BidRepository bids) =>
