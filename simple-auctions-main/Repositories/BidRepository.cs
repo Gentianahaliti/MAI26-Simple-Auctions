@@ -44,18 +44,20 @@ public class BidRepository(IConfiguration configuration, RaiseClassRepository ra
             // i samma ordning i varje transaktion, så ingen dead-lock
             // uppstår mellan budtransaktioner. Endast en rad kan matcha,
             // så ExecuteScalar vore tillräckligt för id – men vi vill
-            // samtidigt ha end_time/cancelled_at (regel B7), läs därför
-            // med reader i samma låsande SELECT.
-            DateTimeOffset endTime;
+            // samtidigt ha start_time/end_time/cancelled_at (regel B7),
+            // läs därför med reader i samma låsande SELECT.
+            DateTimeOffset startTime, endTime;
             bool cancelled;
             await using (var command = new MySqlCommand("""
-                SELECT id, end_time, cancelled_at FROM auctions WHERE id = @id FOR UPDATE;
+                SELECT id, start_time, end_time, cancelled_at
+                FROM auctions WHERE id = @id FOR UPDATE;
                 """, connection, transaction))
             {
                 command.Parameters.AddWithValue("@id", auctionId);
                 await using var reader = await command.ExecuteReaderAsync();
                 if (!await reader.ReadAsync())
                     return (null, "Auktionen hittades inte.", false);
+                startTime = new DateTimeOffset(DateTime.SpecifyKind(reader.GetDateTime("start_time"), DateTimeKind.Utc));
                 endTime = new DateTimeOffset(DateTime.SpecifyKind(reader.GetDateTime("end_time"), DateTimeKind.Utc));
                 // GetOrdinal: MySqlConnector saknar IsDBNull(string)-overload.
                 cancelled = !reader.IsDBNull(reader.GetOrdinal("cancelled_at"));
@@ -78,13 +80,13 @@ public class BidRepository(IConfiguration configuration, RaiseClassRepository ra
 
             // Validering mot budreglerna: auktionen måste vara pågående
             // (ValidateTiming, regel B7 – mot den låsta raden, så att
-            // gränsfall vid sluttid inte kan race:a), positivt belopp
-            // (Validate) och minst högsta bud + minsta höjning enligt
-            // prisklasstabellen bid_raise_classes (ValidateRaise).
+            // gränsfall vid start/sluttid inte kan race:a), positivt
+            // belopp (Validate) och minst högsta bud + minsta höjning
+            // enligt prisklasstabellen bid_raise_classes (ValidateRaise).
             // Tabellen hämtas från databasen via RaiseClassRepository.
             List<RaiseClass> classes = await raiseClasses.GetAll();
             var now = DateTimeOffset.UtcNow;
-            string? error = BidRules.ValidateTiming(now, endTime, cancelled)
+            string? error = BidRules.ValidateTiming(now, startTime, endTime, cancelled)
                 ?? BidRules.Validate(amount)
                 ?? BidRules.ValidateRaise(amount, highest, classes);
             if (error is not null)

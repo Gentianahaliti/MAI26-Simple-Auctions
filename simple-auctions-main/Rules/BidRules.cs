@@ -17,18 +17,38 @@ public static class BidRules
     }
 
     // Regel B7: "Bud godtas endast medan auktionen är pågående."
-    // Avbrytning är slutgiltig och rapporteras först; en auktion är
-    // avslutad när UtcNow >= end_time (regel S1). Kallas i
+    // Budfönstret är [start_time, end_time): exakt på startstämpeln har
+    // auktionen startat (S2), exakt på sluttidstämpeln är den avslutad
+    // (S1). Avbrytning är slutgiltig och rapporteras först. Kallas i
     // BidRepository.Create *inom* transaktionen, mot den låsta
-    // auktionsraden, så att gränsfall vid sluttid inte kan race:a.
-    public static string? ValidateTiming(DateTimeOffset now, DateTimeOffset endTime, bool cancelled)
+    // auktionsraden, så att gränsfall vid gränserna inte kan race:a.
+    public static string? ValidateTiming(DateTimeOffset now, DateTimeOffset startTime, DateTimeOffset endTime, bool cancelled)
     {
         if (cancelled)
             return "Auktionen har avbrutits.";
+        if (now < startTime)
+            return "Auktionen har inte startat.";
         if (now >= endTime)
             return "Auktionen har avslutats.";
         return null;
     }
+
+    // Regel B4: "Det första budet måste vara minst startpriset."
+    // Gränsvärdet (== startpris) godkänns – seedens auktion 1 har ett
+    // första bud exakt på startpriset 10000.00. Beloppets egen validering
+    // (positivt, två decimaler) görs separat av Validate.
+    public static string? ValidateFirstBid(decimal amount, decimal startPrice)
+    {
+        if (amount < startPrice)
+            return $"Första budet måste vara minst startpriset ({Money.Kr(startPrice)} kr).";
+        return null;
+    }
+
+    // Regel B8 (README): "En säljare kan aldrig lägga bud på sin egen
+    // auktion." Kontrolleras mot auktionsradens seller_id i
+    // BidRepository.Create.
+    public static string? ValidateSelfBid(bool isSeller)
+        => isSeller ? "Säljaren kan inte lägga bud på egen auktion." : null;
 
     // Regler: "Minsta höjning bestäms av en fast tabell per prisklass".
     // Prisklasstabellen (bid_raise_classes) hämtas från databasen och
@@ -58,7 +78,7 @@ public static class BidRules
             return "Ingen prisklass är registrerad för det högsta budet.";
         decimal minimum = currentHighest.Value + raise.Value;
         if (amount < minimum)
-            return $"Ett bud måste vara minst {minimum:0.00} kr (högsta bud {currentHighest.Value:0.00} kr plus minsta höjning {raise.Value:0.00} kr).";
+            return $"Ett bud måste vara minst {Money.Kr(minimum)} kr (högsta bud {Money.Kr(currentHighest.Value)} kr plus minsta höjning {Money.Kr(raise.Value)} kr).";
         return null;
     }
 }

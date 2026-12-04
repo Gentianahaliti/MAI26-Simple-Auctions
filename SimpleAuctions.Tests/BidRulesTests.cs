@@ -149,8 +149,9 @@ public class BidRulesTests
 
     #endregion
 
-    // Regel B7 (ny, TDD): bud godtas endast medan auktionen är pågående.
-    // Gränsen är UtcNow >= end_time (avslutad) respektive avbrytning.
+    // Regel B7 (TDD): bud godtas endast medan auktionen är pågående –
+    // alltså efter start, före slut och inte avbruten.
+    private static readonly DateTimeOffset StartTime = new(2026, 12, 4, 10, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset EndTime = new(2026, 12, 4, 12, 0, 0, TimeSpan.Zero);
 
     #region ValidateTiming (regel B7)
@@ -158,28 +159,43 @@ public class BidRulesTests
     [Fact]
     public void ValidateTiming_AllowsBidWhileAuctionIsActive()
     {
-        // now < endTime och inte avbruten -> inget fel.
-        Assert.Null(BidRules.ValidateTiming(EndTime.AddMinutes(-1), EndTime, cancelled: false));
+        // start < now < end_time och inte avbruten -> inget fel.
+        Assert.Null(BidRules.ValidateTiming(EndTime.AddMinutes(-1), StartTime, EndTime, cancelled: false));
+    }
+
+    [Fact]
+    public void ValidateTiming_AllowsBidExactlyAtStartTime()
+    {
+        // Gränsvärde: exakt på startstämpeln har auktionen startat (S2).
+        Assert.Null(BidRules.ValidateTiming(StartTime, StartTime, EndTime, cancelled: false));
+    }
+
+    [Fact]
+    public void ValidateTiming_RejectsBidBeforeStartTime()
+    {
+        // Upcoming-auktion tar inte emot bud (seed: "auktion 4 upcoming,
+        // bud avslås med 400").
+        Assert.Equal("Auktionen har inte startat.", BidRules.ValidateTiming(StartTime.AddMinutes(-1), StartTime, EndTime, cancelled: false));
     }
 
     [Fact]
     public void ValidateTiming_RejectsBidExactlyAtEndTime()
     {
         // Gränsvärde: exakt på sluttidstämpeln är auktionen avslutad (S1).
-        Assert.Equal("Auktionen har avslutats.", BidRules.ValidateTiming(EndTime, EndTime, cancelled: false));
+        Assert.Equal("Auktionen har avslutats.", BidRules.ValidateTiming(EndTime, StartTime, EndTime, cancelled: false));
     }
 
     [Fact]
     public void ValidateTiming_RejectsBidAfterEndTime()
     {
-        Assert.Equal("Auktionen har avslutats.", BidRules.ValidateTiming(EndTime.AddSeconds(1), EndTime, cancelled: false));
+        Assert.Equal("Auktionen har avslutats.", BidRules.ValidateTiming(EndTime.AddSeconds(1), StartTime, EndTime, cancelled: false));
     }
 
     [Fact]
     public void ValidateTiming_RejectsBidOnCancelledAuction()
     {
-        // Även före sluttiden tar en avbruten auktion inte emot bud.
-        Assert.Equal("Auktionen har avbrutits.", BidRules.ValidateTiming(EndTime.AddMinutes(-1), EndTime, cancelled: true));
+        // Även inom fönstret tar en avbruten auktion inte emot bud.
+        Assert.Equal("Auktionen har avbrutits.", BidRules.ValidateTiming(EndTime.AddMinutes(-1), StartTime, EndTime, cancelled: true));
     }
 
     [Fact]
@@ -187,7 +203,56 @@ public class BidRulesTests
     {
         // Avbrytning är slutgiltig: meddelandet speglar orsaken till att
         // budgivningen stängts, oavsett om sluttiden också passerats.
-        Assert.Equal("Auktionen har avbrutits.", BidRules.ValidateTiming(EndTime.AddMinutes(5), EndTime, cancelled: true));
+        Assert.Equal("Auktionen har avbrutits.", BidRules.ValidateTiming(EndTime.AddMinutes(5), StartTime, EndTime, cancelled: true));
+    }
+
+    #endregion
+
+    #region ValidateFirstBid (regel B4)
+
+    [Fact]
+    public void ValidateFirstBid_AcceptsBidExactlyAtStartPrice()
+    {
+        // Gränsvärde (seed: auktion 1:s första bud är exakt startpriset
+        // 10000.00 och godkänns): första budet får vara = startpriset.
+        Assert.Null(BidRules.ValidateFirstBid(10000.00m, 10000.00m));
+    }
+
+    [Fact]
+    public void ValidateFirstBid_AcceptsBidAboveStartPrice()
+    {
+        Assert.Null(BidRules.ValidateFirstBid(10500.00m, 10000.00m));
+    }
+
+    [Fact]
+    public void ValidateFirstBid_RejectsBidBelowStartPrice()
+    {
+        var message = BidRules.ValidateFirstBid(9999.99m, 10000.00m);
+        Assert.Equal("Första budet måste vara minst startpriset (10000.00 kr).", message);
+    }
+
+    [Fact]
+    public void ValidateFirstBid_AllowsAnyPositiveBidWhenStartPriceIsZero()
+    {
+        // start_price = 0 (tillåtet av schemat) -> första budet kräver
+        // bara att det är positivt (beloppsvalideringen gör det).
+        Assert.Null(BidRules.ValidateFirstBid(10.00m, 0.00m));
+    }
+
+    #endregion
+
+    #region ValidateSelfBid (regel B8)
+
+    [Fact]
+    public void ValidateSelfBid_AllowsOtherUser()
+    {
+        Assert.Null(BidRules.ValidateSelfBid(isSeller: false));
+    }
+
+    [Fact]
+    public void ValidateSelfBid_RejectsSeller()
+    {
+        Assert.Equal("Säljaren kan inte lägga bud på egen auktion.", BidRules.ValidateSelfBid(isSeller: true));
     }
 
     #endregion
