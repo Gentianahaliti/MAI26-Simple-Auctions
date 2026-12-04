@@ -13,7 +13,7 @@ public class AuctionRepository(IConfiguration configuration)
         await using var connection = new MySqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new MySqlCommand(
-            "SELECT id, name, end_time, seller_id FROM auctions ORDER BY id;", connection);
+            "SELECT id, name, end_time, seller_id, cancelled_at FROM auctions ORDER BY id;", connection);
         await using var reader = await command.ExecuteReaderAsync();
         List<Auction> auctions = [];
         while (await reader.ReadAsync())
@@ -26,7 +26,7 @@ public class AuctionRepository(IConfiguration configuration)
         await using var connection = new MySqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new MySqlCommand(
-            "SELECT id, name, end_time, seller_id FROM auctions WHERE id = @id;", connection);
+            "SELECT id, name, end_time, seller_id, cancelled_at FROM auctions WHERE id = @id;", connection);
         command.Parameters.AddWithValue("@id", id);
         await using var reader = await command.ExecuteReaderAsync();
         return await reader.ReadAsync() ? ReadAuction(reader) : null;
@@ -43,11 +43,14 @@ public class AuctionRepository(IConfiguration configuration)
         command.Parameters.AddWithValue("@end", endTime.UtcDateTime);
         command.Parameters.AddWithValue("@seller", sellerId);
         await command.ExecuteNonQueryAsync();
-        return new Auction(checked((int)command.LastInsertedId), name, endTime.ToUniversalTime(), sellerId);
+        // cancelled_at sätts inte vid skapande (null = inte avbruten).
+        return new Auction(checked((int)command.LastInsertedId), name, endTime.ToUniversalTime(), sellerId, null);
     }
 
     private static Auction ReadAuction(MySqlDataReader reader) => new(
         reader.GetInt32("id"), reader.GetString("name"),
         new DateTimeOffset(DateTime.SpecifyKind(reader.GetDateTime("end_time"), DateTimeKind.Utc)),
-        reader.GetInt32("seller_id"));
+        reader.GetInt32("seller_id"),
+        reader.IsDBNull("cancelled_at") ? null
+            : new DateTimeOffset(DateTime.SpecifyKind(reader.GetDateTime("cancelled_at"), DateTimeKind.Utc)));
 }
