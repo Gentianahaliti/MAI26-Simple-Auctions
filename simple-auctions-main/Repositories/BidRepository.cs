@@ -4,7 +4,7 @@ using SimpleAuctions.Rules;
 
 namespace SimpleAuctions.Repositories;
 
-public class BidRepository(IConfiguration configuration)
+public class BidRepository(IConfiguration configuration, RaiseClassRepository raiseClasses)
 {
     private readonly string connectionString = configuration.GetConnectionString("AuctionDatabase")
         ?? throw new InvalidOperationException("Missing ConnectionStrings:AuctionDatabase.");
@@ -52,7 +52,28 @@ public class BidRepository(IConfiguration configuration)
                     return (null, "Auktionen hittades inte.", false);
             }
 
-            string? error = BidRules.Validate(amount);
+            // Läs det högsta budet med LOCK IN SHARE MODE – en låsande
+            // läsning som alltid ser det senaste commitade budet, så
+            // att ett bud som commitats strax före oss tas med i
+            // höjningskontrollen.
+            decimal? highest;
+            await using (var highestCommand = new MySqlCommand("""
+                SELECT MAX(amount) FROM bids WHERE auction_id = @auction
+                LOCK IN SHARE MODE;
+                """, connection, transaction))
+            {
+                highestCommand.Parameters.AddWithValue("@auction", auctionId);
+                object? value = await highestCommand.ExecuteScalarAsync();
+                highest = value is null or DBNull ? null : Convert.ToDecimal(value);
+            }
+
+            // Validering mot budreglerna: positivt belopp (Validate)
+            // och minst högsta bud + minsta höjning enligt
+            // prisklasstabellen bid_raise_classes (ValidateRaise).
+            // Tabellen hämtas från databasen via RaiseClassRepository.
+            List<RaiseClass> classes = await raiseClasses.GetAll();
+            string? error = BidRules.Validate(amount)
+                ?? BidRules.ValidateRaise(amount, highest, classes);
             if (error is not null)
                 return (null, error, true);
 
