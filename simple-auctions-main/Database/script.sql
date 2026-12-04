@@ -135,6 +135,30 @@ CREATE TABLE IF NOT EXISTS bids (
 ) ENGINE=InnoDB;
 
 -- -------------------------------------------------------------
+-- bid_raise_classes – fast tabell över minsta budhöjning per
+-- prisklass (engelsk, stigande auktion). Prisklassen bestäms av
+-- det aktuella högsta budet: ett belopp under radens upper_bound
+-- kräver en höjning med minst radens min_raise. Den sista raden
+-- täcker alla högre belopp (upper_bound = DECIMAL(12,2)-max).
+-- Tabellen är konfiguration, inte testdata; seeden är idempotent
+-- och reapplikerar värdena vid körning (samma mönster som
+-- vehicle_categories ovan).
+-- -------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS bid_raise_classes (
+    upper_bound DECIMAL(12,2) NOT NULL PRIMARY KEY,
+    min_raise   DECIMAL(12,2) NOT NULL,
+    CONSTRAINT ck_bid_raise_classes_raise CHECK (min_raise > 0)
+) ENGINE=InnoDB;
+
+INSERT INTO bid_raise_classes (upper_bound, min_raise) VALUES
+    (25000.00,        100.00),
+    (50000.00,        250.00),
+    (100000.00,       500.00),
+    (250000.00,      1000.00),
+    (999999999999.99, 5000.00)
+ON DUPLICATE KEY UPDATE min_raise = VALUES(min_raise);
+
+-- -------------------------------------------------------------
 -- Databaskonton – kontrolleras före skapande, behörigheterna
 -- reapplikeras alltid:
 -- 1) auctionadmin – underhåll: schema, index och seed-data.
