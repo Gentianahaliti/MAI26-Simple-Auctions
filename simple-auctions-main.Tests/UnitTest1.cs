@@ -7,7 +7,7 @@ namespace simple_auctions_main.Tests;
 public class AuctionRepositoryTests
 {
     [Fact]
-    public async Task GetAllReturnsOnlyActiveAuctions()
+    public async Task GetAllReturnsActiveAuctionsNewestFirst()
     {
         string connectionString = GetTestConnectionString();
         await VerifyTestDatabaseAsync(connectionString);
@@ -24,6 +24,12 @@ public class AuctionRepositoryTests
 
             await InsertAuctionAsync(connection, prefix, "active", sellerId, categoryId,
                 now.AddHours(-2), now.AddDays(-1), now.AddDays(1));
+            await InsertAuctionAsync(connection, prefix, "tie-first", sellerId, categoryId,
+                now.AddHours(-1), now.AddDays(-1), now.AddDays(1));
+            await InsertAuctionAsync(connection, prefix, "tie-second", sellerId, categoryId,
+                now.AddHours(-1), now.AddDays(-1), now.AddDays(1));
+            await InsertAuctionAsync(connection, prefix, "newest", sellerId, categoryId,
+                now.AddMinutes(-30), now.AddDays(-1), now.AddDays(1));
             await InsertAuctionAsync(connection, prefix, "upcoming", sellerId, categoryId,
                 now.AddMinutes(-1), now.AddDays(1), now.AddDays(2));
             await InsertAuctionAsync(connection, prefix, "ended", sellerId, categoryId,
@@ -44,7 +50,13 @@ public class AuctionRepositoryTests
                 .Select(auction => auction.Name)
                 .ToList();
 
-            Assert.Equal(new[] { $"{prefix}-active" }, auctionNames);
+            Assert.Equal(new[]
+            {
+                $"{prefix}-newest",
+                $"{prefix}-tie-first",
+                $"{prefix}-tie-second",
+                $"{prefix}-active"
+            }, auctionNames);
         }
         finally
         {
