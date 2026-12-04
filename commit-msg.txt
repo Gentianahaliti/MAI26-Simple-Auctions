@@ -1,0 +1,16 @@
+feat: TDD för målmodellens regler – tidsfönster, förstabud, self-bid, fönster, kategoriminimum, avbrytning, status
+
+RED: 31 nya/uppdaterade enhetstester (BidRulesTests, AuctionRulesTests) – 34 kompileringsfel.
+GREEN:
+- BidRules.ValidateTiming får startTime (upcoming: nu < start_time)
+- BidRules.ValidateFirstBid (första bud >= startpris, gräns == godkänd)
+- BidRules.ValidateSelfBid (säljare kan inte budge på egen auktion)
+- Ny AuctionRules: ValidateWindow (start >= nu, end > start),
+  ValidateStartPrice (>= kategoriminimum, 2 decimaler), CanCancel
+  (endast active), Status (cancelled > upcoming > ended > active)
+- BidRepository läser start_time i låsta SELECT (regel B7)
+
+Fixat en kulturberoende bugg som testen upptäckte: belopp i
+reglernas meddelanden formateras nu invariant (Money.Kr) – en
+sv-SE-kultur ger annars "10000,00" istället för "10000.00".
+58/58 enhetstester gröna.
