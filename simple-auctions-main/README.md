@@ -60,6 +60,8 @@ En budläggning går från endpoint till BidRepository, som kontrollerar att auk
 
 `GET /api/auctions/{id}` visar även `ended`, `currentPrice`, `winnerId` och `bids`. Pris är `null` före första budet och vinnare är `null` före avslut eller om bud saknas. Dessa värden lagras inte separat.
 
+Listans status beräknas från auktionens starttid, sluttid och avbokningstid. En avbokad auktion har status `cancelled`, en auktion före start är `upcoming`, en avslutad auktion är `ended` och övriga auktioner är `active`. Status sparas inte i en separat kolumn.
+
 ## Endpoints
 
 | Metod | URL | Funktion |
@@ -69,7 +71,7 @@ En budläggning går från endpoint till BidRepository, som kontrollerar att auk
 | POST | /api/auth/login | Logga in |
 | GET | /api/auth/login | Kontrollera inloggning |
 | DELETE | /api/auth/login | Logga ut |
-| GET | /api/auctions | List active auctions. Use `sort=newest` (default), `endingSoon`, `priceLow`, `priceHigh`, or `mostBids`. |
+| GET | /api/auctions | List auctions. Without `status`, only active auctions are returned. The `status` parameter accepts `active`, `upcoming`, `ended`, or `cancelled`. Sort with `sort=newest` (default), `endingSoon`, `priceLow`, `priceHigh`, or `mostBids`. |
 | GET | /api/auctions/{id} | Visa auktion, bud och resultat |
 | POST | /api/auctions | Skapa auktion |
 | GET | /api/auctions/{id}/bids | Visa öppna bud |
