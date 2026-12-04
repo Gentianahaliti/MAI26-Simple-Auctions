@@ -148,5 +148,48 @@ public class BidRulesTests
     }
 
     #endregion
+
+    // Regel B7 (ny, TDD): bud godtas endast medan auktionen är pågående.
+    // Gränsen är UtcNow >= end_time (avslutad) respektive avbrytning.
+    private static readonly DateTimeOffset EndTime = new(2026, 12, 4, 12, 0, 0, TimeSpan.Zero);
+
+    #region ValidateTiming (regel B7)
+
+    [Fact]
+    public void ValidateTiming_AllowsBidWhileAuctionIsActive()
+    {
+        // now < endTime och inte avbruten -> inget fel.
+        Assert.Null(BidRules.ValidateTiming(EndTime.AddMinutes(-1), EndTime, cancelled: false));
+    }
+
+    [Fact]
+    public void ValidateTiming_RejectsBidExactlyAtEndTime()
+    {
+        // Gränsvärde: exakt på sluttidstämpeln är auktionen avslutad (S1).
+        Assert.Equal("Auktionen har avslutats.", BidRules.ValidateTiming(EndTime, EndTime, cancelled: false));
+    }
+
+    [Fact]
+    public void ValidateTiming_RejectsBidAfterEndTime()
+    {
+        Assert.Equal("Auktionen har avslutats.", BidRules.ValidateTiming(EndTime.AddSeconds(1), EndTime, cancelled: false));
+    }
+
+    [Fact]
+    public void ValidateTiming_RejectsBidOnCancelledAuction()
+    {
+        // Även före sluttiden tar en avbruten auktion inte emot bud.
+        Assert.Equal("Auktionen har avbrutits.", BidRules.ValidateTiming(EndTime.AddMinutes(-1), EndTime, cancelled: true));
+    }
+
+    [Fact]
+    public void ValidateTiming_PrefersCancelledMessageWhenBothApply()
+    {
+        // Avbrytning är slutgiltig: meddelandet speglar orsaken till att
+        // budgivningen stängts, oavsett om sluttiden också passerats.
+        Assert.Equal("Auktionen har avbrutits.", BidRules.ValidateTiming(EndTime.AddMinutes(5), EndTime, cancelled: true));
+    }
+
+    #endregion
 }
 

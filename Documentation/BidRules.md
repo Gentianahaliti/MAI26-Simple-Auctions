@@ -43,7 +43,7 @@ köp nu-pris och ingen förlängning (anti-sniping) i denna version.
 | B4 | Första budet: godtyckligt positivt belopp (reglerna B2/B3 gäller). | Implementerad |
 | B5 | Senare bud: minst `högsta bud + minsta höjning` enligt prisklassen (tabellen nedan). | Implementerad |
 | B6 | Dublettbud (exakt samma belopp som högsta bud) avslås – en följd av B5. | Implementerad |
-| B7 | Bud godtas **endast medan auktionen är pågående** (`active`). Bud mot avslutad eller avbruten auktion avslås med `400`. | **Ny – commit 2** |
+| B7 | Bud godtas **endast medan auktionen är pågående** (`active`). Bud mot avslutad eller avbruten auktion avslås med `400`. | Implementerad (TDD, commit 2) |
 | B8 | Bud kontrolleras och sparas i en transaktion med låsning av auktionsraden (`FOR UPDATE`) + låsande läsning av högsta bud (`LOCK IN SHARE MODE`), så samtidiga bud serialiseras. | Implementerad |
 | B9 | Budets tid sätts av servern (UTC). | Implementerad |
 
@@ -67,7 +67,7 @@ Gränsfall: exakt på `upper_bound` (t.ex. 25 000,00) gäller **nästa** klass
 
 | # | Regel | Status |
 | --- | --- | --- |
-| S1 | Vid `UtcNow >= end_time` är auktionen avslutad; ytterligare bud avslås (B7). | **Ny – commit 2** |
+| S1 | Vid `UtcNow >= end_time` är auktionen avslutad; ytterligare bud avslås (B7). | Implementerad (TDD, commit 2) |
 | S2 | Vinnare = budgivare med högst giltiga bud. Slutpris = vinnarens eget bud (förstapris). | Implementerad |
 | S3 | Likabud: den **tidigaste** av de lika buden visas som högsta (budhistoriken ordnas `amount DESC, id ASC`); vinnare blir den tidigare budgivaren. | Implementerad (härledd) |
 | S4 | Inga bud vid avslut → `sold = false`, `winnerId = null`. | Implementerad |

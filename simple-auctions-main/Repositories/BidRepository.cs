@@ -42,14 +42,23 @@ public class BidRepository(IConfiguration configuration, RaiseClassRepository ra
             // Lås auktionsraden exklusivt (FOR UPDATE): alla bud mot
             // samma auktion köar här och blir serialiserade. Låset tas
             // i samma ordning i varje transaktion, så ingen dead-lock
-            // uppstår mellan budtransaktioner.
+            // uppstår mellan budtransaktioner. Endast en rad kan matcha,
+            // så ExecuteScalar vore tillräckligt för id – men vi vill
+            // samtidigt ha end_time/cancelled_at (regel B7), läs därför
+            // med reader i samma låsande SELECT.
+            DateTimeOffset endTime;
+            bool cancelled;
             await using (var command = new MySqlCommand("""
-                SELECT id FROM auctions WHERE id = @id FOR UPDATE;
+                SELECT id, end_time, cancelled_at FROM auctions WHERE id = @id FOR UPDATE;
                 """, connection, transaction))
             {
                 command.Parameters.AddWithValue("@id", auctionId);
-                if (await command.ExecuteScalarAsync() is null)
+                await using var reader = await command.ExecuteReaderAsync();
+                if (!await reader.ReadAsync())
                     return (null, "Auktionen hittades inte.", false);
+                endTime = new DateTimeOffset(DateTime.SpecifyKind(reader.GetDateTime("end_time"), DateTimeKind.Utc));
+                // GetOrdinal: MySqlConnector saknar IsDBNull(string)-overload.
+                cancelled = !reader.IsDBNull(reader.GetOrdinal("cancelled_at"));
             }
 
             // Läs det högsta budet med LOCK IN SHARE MODE – en låsande
@@ -67,17 +76,20 @@ public class BidRepository(IConfiguration configuration, RaiseClassRepository ra
                 highest = value is null or DBNull ? null : Convert.ToDecimal(value);
             }
 
-            // Validering mot budreglerna: positivt belopp (Validate)
-            // och minst högsta bud + minsta höjning enligt
+            // Validering mot budreglerna: auktionen måste vara pågående
+            // (ValidateTiming, regel B7 – mot den låsta raden, så att
+            // gränsfall vid sluttid inte kan race:a), positivt belopp
+            // (Validate) och minst högsta bud + minsta höjning enligt
             // prisklasstabellen bid_raise_classes (ValidateRaise).
             // Tabellen hämtas från databasen via RaiseClassRepository.
             List<RaiseClass> classes = await raiseClasses.GetAll();
-            string? error = BidRules.Validate(amount)
+            var now = DateTimeOffset.UtcNow;
+            string? error = BidRules.ValidateTiming(now, endTime, cancelled)
+                ?? BidRules.Validate(amount)
                 ?? BidRules.ValidateRaise(amount, highest, classes);
             if (error is not null)
                 return (null, error, true);
 
-            var now = DateTimeOffset.UtcNow;
             await using var insert = new MySqlCommand("""
                 INSERT INTO bids (amount, time, buyer_id, auction_id)
                 VALUES (@amount, @time, @buyer, @auction);

@@ -16,6 +16,20 @@ public static class BidRules
         return null;
     }
 
+    // Regel B7: "Bud godtas endast medan auktionen är pågående."
+    // Avbrytning är slutgiltig och rapporteras först; en auktion är
+    // avslutad när UtcNow >= end_time (regel S1). Kallas i
+    // BidRepository.Create *inom* transaktionen, mot den låsta
+    // auktionsraden, så att gränsfall vid sluttid inte kan race:a.
+    public static string? ValidateTiming(DateTimeOffset now, DateTimeOffset endTime, bool cancelled)
+    {
+        if (cancelled)
+            return "Auktionen har avbrutits.";
+        if (now >= endTime)
+            return "Auktionen har avslutats.";
+        return null;
+    }
+
     // Regler: "Minsta höjning bestäms av en fast tabell per prisklass".
     // Prisklasstabellen (bid_raise_classes) hämtas från databasen och
     // skicks in som parameter, så att regeln kan testas utan databas.
