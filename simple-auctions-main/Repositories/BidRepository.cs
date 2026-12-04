@@ -36,7 +36,7 @@ public class BidRepository(IConfiguration configuration)
         {
             command.Parameters.AddWithValue("@id", auctionId);
             if (await command.ExecuteScalarAsync() is null)
-                return (null, "Auction not found.", false);
+                return (null, "Auktionen hittades inte.", false);
         }
 
         string? error = BidRules.Validate(amount);

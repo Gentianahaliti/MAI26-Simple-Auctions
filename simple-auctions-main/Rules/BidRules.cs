@@ -10,9 +10,9 @@ public static class BidRules
         // istället för att bli ett databasfel (DB-kontrollen
         // ck_bids_amount kvarstår som sista backstoppen).
         if (amount <= 0)
-            return "Amount must be greater than zero.";
+            return "Beloppet måste vara större än 0.";
         if (decimal.Round(amount, 2) != amount)
-            return "Amount must have at most two decimal places.";
+            return "Beloppet får ha högst två decimaler.";
         return null;
     }
 
@@ -41,10 +41,10 @@ public static class BidRules
             return null;
         decimal? raise = MinimumRaise(currentHighest.Value, raiseClasses);
         if (raise is null)
-            return "No price class is registered for the current highest bid.";
+            return "Ingen prisklass är registrerad för det högsta budet.";
         decimal minimum = currentHighest.Value + raise.Value;
         if (amount < minimum)
-            return $"A bid must be at least {minimum:0.00} (highest bid {currentHighest.Value:0.00} plus minimum raise {raise.Value:0.00}).";
+            return $"Ett bud måste vara minst {minimum:0.00} kr (högsta bud {currentHighest.Value:0.00} kr plus minsta höjning {raise.Value:0.00} kr).";
         return null;
     }
 }
