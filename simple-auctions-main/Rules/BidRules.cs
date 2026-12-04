@@ -6,6 +6,11 @@ public static class BidRules
 {
     public static string? Validate(decimal amount)
     {
+        // Krav: budbelopp måste vara positivt. Avslås här med 400
+        // istället för att bli ett databasfel (DB-kontrollen
+        // ck_bids_amount kvarstår som sista backstoppen).
+        if (amount <= 0)
+            return "Amount must be greater than zero.";
         if (decimal.Round(amount, 2) != amount)
             return "Amount must have at most two decimal places.";
         return null;
