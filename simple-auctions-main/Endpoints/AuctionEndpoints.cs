@@ -1,4 +1,6 @@
 using SimpleAuctions.DTOs;
+using MySqlConnector;
+using SimpleAuctions.Rules;
 using SimpleAuctions.Repositories;
 
 namespace SimpleAuctions.Endpoints;
@@ -33,15 +35,44 @@ public static class AuctionEndpoints
                 bids = history
             });
         });
-        group.MapPost("", async (CreateAuctionDto data, HttpContext context, AuctionRepository repository) =>
+        group.MapPost("", async (CreateAuctionDto data, HttpContext context, AuctionRepository repository,
+            VehicleRepository vehicles) =>
         {
             int? sellerId = context.Session.GetInt32("UserId");
             if (sellerId is null) return Results.Unauthorized();
-            if (string.IsNullOrWhiteSpace(data.Name) || data.Name.Trim().Length > 200
-                || data.EndTime <= DateTimeOffset.UtcNow || data.EndTime.Year < 1000)
-                return Results.BadRequest(new { message = "Name (1–200 characters) and a future endTime are required." });
-            var auction = await repository.Create(data.Name.Trim(), data.EndTime, sellerId.Value);
-            return Results.Created($"/api/auctions/{auction.Id}", auction);
+            // Alla inloggade användare får skapa auktioner (A1);
+            // admin krävs endast för avbrytning (A3).
+            if (string.IsNullOrWhiteSpace(data.Name) || data.Name.Trim().Length > 200)
+                return Results.BadRequest(new { message = "Name (1–200 characters) is required." });
+            var vehicle = await vehicles.GetById(data.VehicleId);
+            if (vehicle is null)
+                return Results.NotFound(new { message = "Vehicle not found." });
+            // Ett fordon får högst en auktion (A2).
+            if (await vehicles.IsAuctioned(data.VehicleId))
+                return Results.Conflict(new { message = "Vehicle has already been auctioned." });
+            // Fönsterregler: start >= nu, slut > start (AuctionRules).
+            var windowError = AuctionRules.ValidateWindow(DateTimeOffset.UtcNow, data.StartTime, data.EndTime);
+            if (windowError is not null)
+                return Results.BadRequest(new { message = windowError });
+            // Startpriset får inte ligga under kategorins minimum (A4).
+            var category = await vehicles.GetCategory(vehicle.VehicleCategoryId);
+            if (category is null)
+                return Results.BadRequest(new { message = "Vehicle category not found." });
+            var priceError = AuctionRules.ValidateStartPrice(data.StartPrice, category.MinStartPrice);
+            if (priceError is not null)
+                return Results.BadRequest(new { message = priceError });
+            try
+            {
+                var auction = await repository.Create(data.Name.Trim(), data.VehicleId, data.StartTime, data.EndTime, data.StartPrice, sellerId.Value);
+                return Results.Created($"/api/auctions/{auction.Id}", auction);
+            }
+            // Race: ett annat anrop kan ha skapat auktionen för samma
+            // fordon mellan IsAuctioned och INSERT – den unika
+            // tabellnyckeln uq_auctions_vehicle är den sista skyddslinjen.
+            catch (MySqlException ex) when (ex.Number == 1062)
+            {
+                return Results.Conflict(new { message = "Vehicle has already been auctioned." });
+            }
         });
     }
 }

@@ -15,15 +15,19 @@ public static class UserEndpoints
             IPasswordHasher<User> hasher) =>
         {
             string email = data.Email?.Trim().ToLowerInvariant() ?? "";
+            string firstName = data.FirstName?.Trim() ?? "";
+            string lastName = data.LastName?.Trim() ?? "";
             if (email.Length > 254 || !MailAddress.TryCreate(email, out var address) || address.Address != email
+                || firstName.Length == 0 || firstName.Length > 100
+                || lastName.Length == 0 || lastName.Length > 100
                 || string.IsNullOrWhiteSpace(data.Password) || data.Password.Length > 128)
-                return Results.BadRequest(new { message = "A valid email and password (1–128 characters) are required." });
-            var user = new User(0, email, "");
+                return Results.BadRequest(new { message = "A valid email, firstName, lastName and password (1–128 characters) are required." });
+            var user = new User(0, email, firstName, lastName, "", false);
             string hash = hasher.HashPassword(user, data.Password);
             try
             {
-                user = await repository.Create(email, hash);
-                return Results.Created($"/api/users/{user.Id}", new UserResponseDto(user.Id, user.Email));
+                user = await repository.Create(email, firstName, lastName, hash);
+                return Results.Created($"/api/users/{user.Id}", new UserResponseDto(user.Id, user.Email, user.FirstName, user.LastName, user.IsAdmin));
             }
             catch (MySqlException ex) when (ex.Number == 1062)
             {
@@ -37,7 +41,8 @@ public static class UserEndpoints
             if (userId is null) return Results.Unauthorized();
             if (id != userId) return Results.StatusCode(403);
             var user = await repository.GetById(id);
-            return user is null ? Results.NotFound() : Results.Ok(new UserResponseDto(user.Id, user.Email));
+            return user is null ? Results.NotFound()
+                : Results.Ok(new UserResponseDto(user.Id, user.Email, user.FirstName, user.LastName, user.IsAdmin));
         });
     }
 }

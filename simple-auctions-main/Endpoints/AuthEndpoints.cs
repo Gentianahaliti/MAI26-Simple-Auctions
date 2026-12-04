@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using SimpleAuctions.DTOs;
 using SimpleAuctions.Models;
@@ -22,7 +23,12 @@ public static class AuthEndpoints
                 return Results.Unauthorized();
             context.Session.Clear();
             context.Session.SetInt32("UserId", user.Id);
-            return Results.Ok(new { user = new UserResponseDto(user.Id, user.Email) });
+            // Admin-flaggan sparas i sessionen så att admin-åtgärder
+            // (t.ex. avbryta auktion, A3) kan avgöras utan extra
+            // databasläsning per anrop. SessionExtensions saknar
+            // bool-lager -> sparas som 0/1.
+            context.Session.SetInt32("IsAdmin", user.IsAdmin ? 1 : 0);
+            return Results.Ok(new { user = new UserResponseDto(user.Id, user.Email, user.FirstName, user.LastName, user.IsAdmin) });
         });
         group.MapGet("", async (HttpContext context, UserRepository repository) =>
         {
@@ -30,7 +36,7 @@ public static class AuthEndpoints
             if (id is null) return Results.Unauthorized();
             var user = await repository.GetById(id.Value);
             return user is null ? Results.Unauthorized()
-                : Results.Ok(new { authenticated = true, user = new UserResponseDto(user.Id, user.Email) });
+                : Results.Ok(new { authenticated = true, user = new UserResponseDto(user.Id, user.Email, user.FirstName, user.LastName, user.IsAdmin) });
         });
         group.MapDelete("", (HttpContext context) =>
         {

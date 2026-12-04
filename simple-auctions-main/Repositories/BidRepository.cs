@@ -44,12 +44,15 @@ public class BidRepository(IConfiguration configuration, RaiseClassRepository ra
             // i samma ordning i varje transaktion, så ingen dead-lock
             // uppstår mellan budtransaktioner. Endast en rad kan matcha,
             // så ExecuteScalar vore tillräckligt för id – men vi vill
-            // samtidigt ha start_time/end_time/cancelled_at (regel B7),
-            // läs därför med reader i samma låsande SELECT.
+            // samtidigt ha start_time/end_time/cancelled_at (B7),
+            // seller_id (B8) och start_price (B4), läs därför med
+            // reader i samma låsande SELECT.
             DateTimeOffset startTime, endTime;
             bool cancelled;
+            int sellerId;
+            decimal startPrice;
             await using (var command = new MySqlCommand("""
-                SELECT id, start_time, end_time, cancelled_at
+                SELECT id, start_time, end_time, cancelled_at, seller_id, start_price
                 FROM auctions WHERE id = @id FOR UPDATE;
                 """, connection, transaction))
             {
@@ -61,6 +64,8 @@ public class BidRepository(IConfiguration configuration, RaiseClassRepository ra
                 endTime = new DateTimeOffset(DateTime.SpecifyKind(reader.GetDateTime("end_time"), DateTimeKind.Utc));
                 // GetOrdinal: MySqlConnector saknar IsDBNull(string)-overload.
                 cancelled = !reader.IsDBNull(reader.GetOrdinal("cancelled_at"));
+                sellerId = reader.GetInt32("seller_id");
+                startPrice = reader.GetDecimal("start_price");
             }
 
             // Läs det högsta budet med LOCK IN SHARE MODE – en låsande
@@ -78,16 +83,21 @@ public class BidRepository(IConfiguration configuration, RaiseClassRepository ra
                 highest = value is null or DBNull ? null : Convert.ToDecimal(value);
             }
 
-            // Validering mot budreglerna: auktionen måste vara pågående
-            // (ValidateTiming, regel B7 – mot den låsta raden, så att
-            // gränsfall vid start/sluttid inte kan race:a), positivt
-            // belopp (Validate) och minst högsta bud + minsta höjning
-            // enligt prisklasstabellen bid_raise_classes (ValidateRaise).
+            // Validering mot budreglerna, i specifik ordning:
+            //  B7  pågående – ValidateTiming mot den låsta raden, så
+            //      gränsfall vid start/sluttid inte kan race:a;
+            //  B8  säljare kan inte budge – ValidateSelfBid;
+            //  B1/B2  belopp – Validate (positivt, 2 decimaler);
+            //  B4  första bud >= startpris – ValidateFirstBid (endast
+            //      när inget bud finns); annars B5: minst högsta bud +
+            //      minsta höjning enligt bid_raise_classes (ValidateRaise).
             // Tabellen hämtas från databasen via RaiseClassRepository.
             List<RaiseClass> classes = await raiseClasses.GetAll();
             var now = DateTimeOffset.UtcNow;
             string? error = BidRules.ValidateTiming(now, startTime, endTime, cancelled)
+                ?? BidRules.ValidateSelfBid(sellerId == buyerId)
                 ?? BidRules.Validate(amount)
+                ?? (highest is null ? BidRules.ValidateFirstBid(amount, startPrice) : null)
                 ?? BidRules.ValidateRaise(amount, highest, classes);
             if (error is not null)
                 return (null, error, true);

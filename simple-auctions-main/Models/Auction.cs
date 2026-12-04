@@ -1,6 +1,14 @@
 namespace SimpleAuctions.Models;
 
-// CancelledAt: tidpunkten auktionen avbröts (null = inte avbruten).
-// Kolumnen cancelled_at finns i databasschemat (se script.sql);
-// statusen "avbruten" härleds ur fältet och lagras inte separat.
-public record Auction(int Id, string Name, DateTimeOffset EndTime, int SellerId, DateTimeOffset? CancelledAt);
+// Auktion över ett fordon, med explicit fönster [StartTime, EndTime).
+// Status härleds, ej lagrad (AuctionRules.Status):
+//   CancelledAt is not null -> cancelled
+//   now <  StartTime       -> upcoming (ej påbörjad)
+//   now >= EndTime         -> ended
+//   annars                 -> active
+// StartPrice: lägre gräns för första budet (B4) och utgångspris så
+// länge inga bud lagts.
+public record Auction(
+    int Id, string Name, int VehicleId,
+    DateTimeOffset StartTime, DateTimeOffset EndTime, decimal StartPrice,
+    int SellerId, DateTimeOffset? CancelledAt);
