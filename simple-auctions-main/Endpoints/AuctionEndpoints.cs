@@ -15,12 +15,21 @@ public static class AuctionEndpoints
             if (auction is null) return Results.NotFound();
             var history = await bids.GetByAuction(id);
             bool ended = DateTimeOffset.UtcNow >= auction.EndTime;
+            bool cancelled = auction.CancelledAt is not null;
             var highest = history.FirstOrDefault();
+            // Regler: "Avslutad auktion utan bud är osåld, och med bud
+            // såld. Avbruten auktion har ingen vinnare." sold härleds
+            // här och lagras inte som egen kolumn: en auktion är såld
+            // endast om den är avslutad, inte avbruten och har minst
+            // ett bud. Vinnaren (högsta bud) visas endast för en såld
+            // auktion.
+            bool sold = ended && !cancelled && highest is not null;
             return Results.Ok(new
             {
                 auction.Id, auction.Name, auction.EndTime, auction.SellerId,
-                ended, currentPrice = highest?.Amount,
-                winnerId = ended ? highest?.BuyerId : null,
+                ended, cancelled, cancelledAt = auction.CancelledAt, sold,
+                currentPrice = highest?.Amount,
+                winnerId = sold ? highest?.BuyerId : null,
                 bids = history
             });
         });
