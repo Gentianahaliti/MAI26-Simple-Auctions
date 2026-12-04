@@ -47,18 +47,18 @@ En budläggning går från endpoint till BidRepository, som kontrollerar att auk
 | Tabell | Kolumner |
 | --- | --- |
 | users | id, email (unik), password_hash |
-| auctions | id, name, end_time, seller_id |
+| auctions | id, name, vehicle_id, start_time, end_time, start_price, seller_id, cancelled_at |
 | bids | id, amount, time, buyer_id, auction_id |
 
-- Auktioner startar direkt och måste ha namn och en framtida sluttid.
-- Budregel att beloppet får ha högst två decimaler.
+- Auktioner måste ha namn, ett fordon, en starttid (nu eller framtida) och en framtida sluttid.
+- Budregler: positivt belopp, högst två decimaler, samt minst högsta bud + minsta höjning enligt prisklasstabellen `bid_raise_classes`. Fullständig specifikation med gränsfall: `Documentation/BidRules.md`.
 - Inloggning krävs för att skapa auktioner och bud.
 - Alla tider lagras i UTC. Skicka `endTime` som ISO 8601 med `Z` eller explicit offset.
 - Säljare och köpare tas från sessionen. Budets tid sätts av servern.
-- Auktionens status härleds från tiden.
-- Det finns inga startpriser, reservationspriser, dolda bud, adminroller, ändrings-/raderingsfunktioner eller alternativa auktionstyper.
+- Auktionens status härleds från tiden och `cancelled_at`.
+- Det finns inga reservationspriser, dolda bud, adminroller, ändrings-/raderingsfunktioner eller alternativa auktionstyper.
 
-`GET /api/auctions/{id}` visar även `ended`, `currentPrice`, `winnerId` och `bids`. Pris är `null` före första budet och vinnare är `null` före avslut eller om bud saknas. Dessa värden lagras inte separat.
+`GET /api/auctions/{id}` visar även `ended`, `cancelled`, `cancelledAt`, `sold`, `currentPrice`, `winnerId` och `bids`. `sold` härleds: avslutad, inte avbruten och minst ett bud. Pris är `null` före första budet och vinnare är `null` om auktionen inte är såld. Dessa värden lagras inte separat.
 
 ## Endpoints
 
