@@ -23,4 +23,23 @@ public static class BidRules
                 return klass.MinRaise;
         return null;
     }
+
+    // Regler: "Ett nytt bud måste vara minst högsta bud + minsta
+    // höjning" och "Inga dublettbud" – inget bud får ligga på samma
+    // belopp som ett tidigare bud. currentHighest är null = inga bud
+    // ännu, vilket inte kontrolleras här (första-bud-regeln är
+    // separat). Eftersom varje minsta höjning är > 0 avslås även ett
+    // likabud, eftersom amount < currentHighest + höjning.
+    public static string? ValidateRaise(decimal amount, decimal? currentHighest, IReadOnlyList<RaiseClass> raiseClasses)
+    {
+        if (currentHighest is null)
+            return null;
+        decimal? raise = MinimumRaise(currentHighest.Value, raiseClasses);
+        if (raise is null)
+            return "No price class is registered for the current highest bid.";
+        decimal minimum = currentHighest.Value + raise.Value;
+        if (amount < minimum)
+            return $"A bid must be at least {minimum:0.00} (highest bid {currentHighest.Value:0.00} plus minimum raise {raise.Value:0.00}).";
+        return null;
+    }
 }
