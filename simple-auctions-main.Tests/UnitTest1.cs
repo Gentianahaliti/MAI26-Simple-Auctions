@@ -154,6 +154,64 @@ public class AuctionRepositoryTests
         }
     }
 
+    [Fact]
+    public async Task GetAllFiltersByStatusAndDefaultsToActive()
+    {
+        string connectionString = GetTestConnectionString();
+        await VerifyTestDatabaseAsync(connectionString);
+
+        string prefix = $"e2-{Guid.NewGuid():N}";
+        await using var connection = new MySqlConnection(connectionString);
+        await connection.OpenAsync();
+
+        try
+        {
+            int sellerId = await InsertUserAsync(connection, $"{prefix}-seller@example.test");
+            int categoryId = await GetCarCategoryIdAsync(connection);
+            DateTime now = DateTime.UtcNow;
+
+            await InsertAuctionAsync(connection, prefix, "active", sellerId, categoryId,
+                now, now.AddDays(-1), now.AddDays(1));
+            await InsertAuctionAsync(connection, prefix, "upcoming", sellerId, categoryId,
+                now, now.AddDays(1), now.AddDays(2));
+            await InsertAuctionAsync(connection, prefix, "ended", sellerId, categoryId,
+                now, now.AddDays(-2), now.AddDays(-1));
+            await InsertAuctionAsync(connection, prefix, "cancelled", sellerId, categoryId,
+                now, now.AddDays(-1), now.AddDays(1), now);
+
+            await using var app = await StartApiAsync(connectionString);
+            using var client = CreateClient(app);
+
+            Assert.Equal(new[] { $"{prefix}-active" },
+                await GetAuctionNamesAsync(client, "/api/auctions", prefix));
+            Assert.Equal(new[] { $"{prefix}-active" },
+                await GetAuctionNamesAsync(client, "/api/auctions?status=active", prefix));
+            Assert.Equal(new[] { $"{prefix}-upcoming" },
+                await GetAuctionNamesAsync(client, "/api/auctions?status=upcoming", prefix));
+            Assert.Equal(new[] { $"{prefix}-ended" },
+                await GetAuctionNamesAsync(client, "/api/auctions?status=ended", prefix));
+            Assert.Equal(new[] { $"{prefix}-cancelled" },
+                await GetAuctionNamesAsync(client, "/api/auctions?status=cancelled", prefix));
+        }
+        finally
+        {
+            await DeleteTestDataAsync(connection, prefix);
+        }
+    }
+
+    [Fact]
+    public async Task GetAllRejectsUnknownStatus()
+    {
+        string connectionString = GetTestConnectionString();
+        await VerifyTestDatabaseAsync(connectionString);
+
+        await using var app = await StartApiAsync(connectionString);
+        using var client = CreateClient(app);
+
+        using var response = await client.GetAsync("/api/auctions?status=unknown");
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
     private static string GetTestConnectionString()
     {
         string? connectionString = Environment.GetEnvironmentVariable("E1_TEST_CONNECTION_STRING");
