@@ -31,29 +31,51 @@ public class BidRepository(IConfiguration configuration)
     {
         await using var connection = new MySqlConnection(connectionString);
         await connection.OpenAsync();
-        await using (var command = new MySqlCommand(
-            "SELECT id FROM auctions WHERE id = @id;", connection))
+
+        // Transaktion: kontroll och sparande av budet sker atomart, så
+        // att samtidiga bud inte kan båda godkännas mot samma tillstånd
+        // (Regler: "Budet kontrolleras och sparas i en transaktion, så
+        // att samtidiga bud hanteras korrekt").
+        await using var transaction = await connection.BeginTransactionAsync();
+        try
         {
-            command.Parameters.AddWithValue("@id", auctionId);
-            if (await command.ExecuteScalarAsync() is null)
-                return (null, "Auktionen hittades inte.", false);
+            // Lås auktionsraden exklusivt (FOR UPDATE): alla bud mot
+            // samma auktion köar här och blir serialiserade. Låset tas
+            // i samma ordning i varje transaktion, så ingen dead-lock
+            // uppstår mellan budtransaktioner.
+            await using (var command = new MySqlCommand("""
+                SELECT id FROM auctions WHERE id = @id FOR UPDATE;
+                """, connection, transaction))
+            {
+                command.Parameters.AddWithValue("@id", auctionId);
+                if (await command.ExecuteScalarAsync() is null)
+                    return (null, "Auktionen hittades inte.", false);
+            }
+
+            string? error = BidRules.Validate(amount);
+            if (error is not null)
+                return (null, error, true);
+
+            var now = DateTimeOffset.UtcNow;
+            await using var insert = new MySqlCommand("""
+                INSERT INTO bids (amount, time, buyer_id, auction_id)
+                VALUES (@amount, @time, @buyer, @auction);
+                """, connection, transaction);
+            insert.Parameters.AddWithValue("@amount", amount);
+            insert.Parameters.AddWithValue("@time", now.UtcDateTime);
+            insert.Parameters.AddWithValue("@buyer", buyerId);
+            insert.Parameters.AddWithValue("@auction", auctionId);
+            await insert.ExecuteNonQueryAsync();
+
+            await transaction.CommitAsync();
+            return (new Bid(checked((int)insert.LastInsertedId), amount, now, buyerId, auctionId), null, true);
         }
-
-        string? error = BidRules.Validate(amount);
-        if (error is not null)
-            return (null, error, true);
-
-        var now = DateTimeOffset.UtcNow;
-        await using var insert = new MySqlCommand("""
-            INSERT INTO bids (amount, time, buyer_id, auction_id)
-            VALUES (@amount, @time, @buyer, @auction);
-            """, connection);
-        insert.Parameters.AddWithValue("@amount", amount);
-        insert.Parameters.AddWithValue("@time", now.UtcDateTime);
-        insert.Parameters.AddWithValue("@buyer", buyerId);
-        insert.Parameters.AddWithValue("@auction", auctionId);
-        await insert.ExecuteNonQueryAsync();
-        var bid = new Bid(checked((int)insert.LastInsertedId), amount, now, buyerId, auctionId);
-        return (bid, null, true);
+        catch
+        {
+            // Vid fel rullas transaktionen tillbaka: antingen sparas
+            // hela budet eller inget.
+            await transaction.RollbackAsync();
+            throw;
+        }
     }
 }
