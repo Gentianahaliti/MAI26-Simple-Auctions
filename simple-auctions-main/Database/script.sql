@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS users (
     email         VARCHAR(254)  NOT NULL,
     first_name    VARCHAR(100)  NOT NULL,
     last_name     VARCHAR(100)  NOT NULL,
-    password_hash VARCHAR(512)  NOT NULL,
+    password_hash VARCHAR(255)  NOT NULL,
     is_admin      TINYINT(1)    NOT NULL DEFAULT 0,
     created_at    DATETIME(6)   NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     CONSTRAINT uq_users_email UNIQUE (email)
