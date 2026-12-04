@@ -51,6 +51,7 @@ public class AuctionRepository(IConfiguration configuration)
         reader.GetInt32("id"), reader.GetString("name"),
         new DateTimeOffset(DateTime.SpecifyKind(reader.GetDateTime("end_time"), DateTimeKind.Utc)),
         reader.GetInt32("seller_id"),
-        reader.IsDBNull("cancelled_at") ? null
+        // MySqlConnectors IsDBNull saknar string-overload -> GetOrdinal.
+        reader.IsDBNull(reader.GetOrdinal("cancelled_at")) ? null
             : new DateTimeOffset(DateTime.SpecifyKind(reader.GetDateTime("cancelled_at"), DateTimeKind.Utc)));
 }
