@@ -19,7 +19,7 @@ public class AuctionRepository(IConfiguration configuration)
             WHERE cancelled_at IS NULL
               AND start_time <= UTC_TIMESTAMP(6)
               AND end_time > UTC_TIMESTAMP(6)
-            ORDER BY id;
+            ORDER BY created_at DESC, id ASC;
             """, connection);
         await using var reader = await command.ExecuteReaderAsync();
         List<Auction> auctions = [];
