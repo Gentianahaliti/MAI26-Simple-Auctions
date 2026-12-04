@@ -1,10 +1,257 @@
-﻿namespace simple_auctions_main.Tests;
+using System.Net;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using MySqlConnector;
+using SimpleAuctions.Endpoints;
+using SimpleAuctions.Models;
+using SimpleAuctions.Repositories;
 
-public class UnitTest1
+namespace simple_auctions_main.Tests;
+
+public class AuctionEndpointsTests
 {
-    [Fact]
-    public void Test1()
-    {
+    private const string TestPassword = "E3-Test-Password-123!";
 
+    [Fact]
+    public async Task GetMyAuctionsRequiresAuthentication()
+    {
+        string connectionString = GetTestConnectionString();
+
+        await using var app = await StartApiAsync(connectionString);
+        using var client = CreateClient(app);
+        using var response = await client.GetAsync("/api/auctions/mine");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetMyAuctionsReturnsUpcomingAndEndedAuctionsWithAndWithoutBids()
+    {
+        string connectionString = GetTestConnectionString();
+        await VerifyTestDatabaseAsync(connectionString);
+
+        string prefix = $"e3-{Guid.NewGuid():N}";
+        await using var connection = new MySqlConnection(connectionString);
+        await connection.OpenAsync();
+
+        try
+        {
+            int sellerId = await InsertUserAsync(connection, $"{prefix}-seller@example.test");
+            int otherSellerId = await InsertUserAsync(connection, $"{prefix}-other@example.test");
+            int categoryId = await GetCarCategoryIdAsync(connection);
+            DateTime now = DateTime.UtcNow;
+
+            await InsertAuctionAsync(connection, prefix, "upcoming-no-bids", sellerId, categoryId,
+                now, now.AddDays(1), now.AddDays(2));
+            await InsertAuctionAsync(connection, prefix, "ended-no-bids", sellerId, categoryId,
+                now, now.AddDays(-2), now.AddDays(-1));
+            int endedWithBidsId = await InsertAuctionAsync(connection, prefix, "ended-with-bids",
+                sellerId, categoryId, now, now.AddDays(-3), now.AddDays(-1));
+            await InsertAuctionAsync(connection, prefix, "other-seller", otherSellerId, categoryId,
+                now, now.AddDays(-1), now.AddDays(1));
+            await InsertBidAsync(connection, otherSellerId, endedWithBidsId, 12000m);
+
+            await using var app = await StartApiAsync(connectionString);
+            using var client = CreateClient(app);
+            await LoginAsync(client, $"{prefix}-seller@example.test");
+
+            using var response = await client.GetAsync("/api/auctions/mine");
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            List<Auction>? auctions = await response.Content.ReadFromJsonAsync<List<Auction>>();
+            Assert.NotNull(auctions);
+            Assert.Equal(new[]
+            {
+                $"{prefix}-ended-no-bids",
+                $"{prefix}-ended-with-bids",
+                $"{prefix}-upcoming-no-bids"
+            }, auctions.Select(auction => auction.Name).OrderBy(name => name, StringComparer.Ordinal));
+            Assert.All(auctions, auction => Assert.Equal(sellerId, auction.SellerId));
+        }
+        finally
+        {
+            await DeleteTestDataAsync(connection, prefix);
+        }
+    }
+
+    private static string GetTestConnectionString()
+    {
+        string? connectionString = Environment.GetEnvironmentVariable("E1_TEST_CONNECTION_STRING");
+        if (string.IsNullOrWhiteSpace(connectionString))
+            throw new InvalidOperationException("Set E1_TEST_CONNECTION_STRING to the local E1 test database.");
+
+        var settings = new MySqlConnectionStringBuilder(connectionString);
+        if (settings.Server != "127.0.0.1" || settings.Port != 3307 || settings.Database != "simple_auctions")
+            throw new InvalidOperationException("E3 tests only run against 127.0.0.1:3307/simple_auctions.");
+
+        return settings.ConnectionString;
+    }
+
+    private static async Task VerifyTestDatabaseAsync(string connectionString)
+    {
+        await using var connection = new MySqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = new MySqlCommand("SELECT DATABASE(), @@port;", connection);
+        await using var reader = await command.ExecuteReaderAsync();
+
+        if (!await reader.ReadAsync()
+            || reader.GetString(0) != "simple_auctions"
+            || Convert.ToInt32(reader.GetValue(1)) != 3306)
+            throw new InvalidOperationException("The E3 test connection did not reach the local test database.");
+    }
+
+    private static async Task<int> InsertUserAsync(MySqlConnection connection, string email)
+    {
+        var user = new User(0, email, "");
+        string passwordHash = new PasswordHasher<User>().HashPassword(user, TestPassword);
+        await using var command = new MySqlCommand("""
+            INSERT INTO users (email, first_name, last_name, password_hash)
+            VALUES (@email, 'E3', 'Test', @password);
+            """, connection);
+        command.Parameters.AddWithValue("@email", email);
+        command.Parameters.AddWithValue("@password", passwordHash);
+        await command.ExecuteNonQueryAsync();
+        return checked((int)command.LastInsertedId);
+    }
+
+    private static async Task<int> GetCarCategoryIdAsync(MySqlConnection connection)
+    {
+        await using var command = new MySqlCommand(
+            "SELECT id FROM vehicle_categories WHERE name = 'bilar';", connection);
+        object? result = await command.ExecuteScalarAsync();
+        return result is null
+            ? throw new InvalidOperationException("The bilar test category is missing.")
+            : Convert.ToInt32(result);
+    }
+
+    private static async Task<int> InsertAuctionAsync(
+        MySqlConnection connection,
+        string prefix,
+        string name,
+        int sellerId,
+        int categoryId,
+        DateTime createdAt,
+        DateTime startTime,
+        DateTime endTime)
+    {
+        string auctionName = $"{prefix}-{name}";
+        await using var vehicleCommand = new MySqlCommand("""
+            INSERT INTO vehicles (brand, model, description, year, vehicle_category_id)
+            VALUES (@brand, 'Test model', 'E3 test vehicle', 2020, @category);
+            """, connection);
+        vehicleCommand.Parameters.AddWithValue("@brand", auctionName);
+        vehicleCommand.Parameters.AddWithValue("@category", categoryId);
+        await vehicleCommand.ExecuteNonQueryAsync();
+        int vehicleId = checked((int)vehicleCommand.LastInsertedId);
+
+        await using var auctionCommand = new MySqlCommand("""
+            INSERT INTO auctions
+                (name, vehicle_id, start_time, end_time, start_price, seller_id, created_at)
+            VALUES
+                (@name, @vehicle, @start, @end, 10000, @seller, @created);
+            """, connection);
+        auctionCommand.Parameters.AddWithValue("@name", auctionName);
+        auctionCommand.Parameters.AddWithValue("@vehicle", vehicleId);
+        auctionCommand.Parameters.AddWithValue("@start", startTime);
+        auctionCommand.Parameters.AddWithValue("@end", endTime);
+        auctionCommand.Parameters.AddWithValue("@seller", sellerId);
+        auctionCommand.Parameters.AddWithValue("@created", createdAt);
+        await auctionCommand.ExecuteNonQueryAsync();
+        return checked((int)auctionCommand.LastInsertedId);
+    }
+
+    private static async Task InsertBidAsync(
+        MySqlConnection connection,
+        int buyerId,
+        int auctionId,
+        decimal amount)
+    {
+        await using var command = new MySqlCommand("""
+            INSERT INTO bids (amount, time, buyer_id, auction_id)
+            VALUES (@amount, @time, @buyer, @auction);
+            """, connection);
+        command.Parameters.AddWithValue("@amount", amount);
+        command.Parameters.AddWithValue("@time", DateTime.UtcNow);
+        command.Parameters.AddWithValue("@buyer", buyerId);
+        command.Parameters.AddWithValue("@auction", auctionId);
+        await command.ExecuteNonQueryAsync();
+    }
+
+    private static async Task<WebApplication> StartApiAsync(string connectionString)
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            EnvironmentName = "Development"
+        });
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:AuctionDatabase"] = connectionString
+        });
+        builder.Services.AddScoped<UserRepository>();
+        builder.Services.AddScoped<AuctionRepository>();
+        builder.Services.AddScoped<BidRepository>();
+        builder.Services.AddDistributedMemoryCache();
+        builder.Services.AddSession(options =>
+        {
+            options.Cookie.Name = "SimpleAuctions.Session";
+            options.Cookie.HttpOnly = true;
+            options.Cookie.IsEssential = true;
+            options.Cookie.SameSite = SameSiteMode.Strict;
+            options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        });
+        builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
+
+        var app = builder.Build();
+        app.UseSession();
+        app.MapAuthEndpoints();
+        app.MapAuctionEndpoints();
+        await app.StartAsync();
+        return app;
+    }
+
+    private static HttpClient CreateClient(WebApplication app)
+    {
+        string address = app.Services.GetRequiredService<IServer>()
+            .Features.Get<IServerAddressesFeature>()?.Addresses.Single()
+            ?? throw new InvalidOperationException("The test API did not start.");
+        return new HttpClient(new HttpClientHandler { CookieContainer = new CookieContainer() })
+        {
+            BaseAddress = new Uri(address)
+        };
+    }
+
+    private static async Task LoginAsync(HttpClient client, string email)
+    {
+        using var response = await client.PostAsJsonAsync("/api/auth/login", new
+        {
+            email,
+            password = TestPassword
+        });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    private static async Task DeleteTestDataAsync(MySqlConnection connection, string prefix)
+    {
+        string[] statements =
+        [
+            "DELETE bids FROM bids INNER JOIN auctions ON auctions.id = bids.auction_id WHERE auctions.name LIKE @prefix;",
+            "DELETE FROM auctions WHERE name LIKE @prefix;",
+            "DELETE FROM vehicles WHERE brand LIKE @prefix;",
+            "DELETE FROM users WHERE email LIKE @prefix;"
+        ];
+
+        foreach (string statement in statements)
+        {
+            await using var command = new MySqlCommand(statement, connection);
+            command.Parameters.AddWithValue("@prefix", $"{prefix}%");
+            await command.ExecuteNonQueryAsync();
+        }
     }
 }
