@@ -68,6 +68,81 @@ public class AuctionRepository(IConfiguration configuration)
         return auctions;
     }
 
+    // Listprojektion: auktion + fordon + kategori + aktuellt pris
+    // (högsta bud, annars startpris) + budantal.
+    //
+    // Statusfiltret utvärderas i databasen mot NOW(6) med samma
+    // gränssemantik som AuctionRules.Status (se där). Gränsfallet
+    // "auktionen byter status mellan filter och svar" kan inte
+    // elimineras helt (tiden flyter på), men statusen i svaret
+    // beräknas i endpointen med samma regler.
+    public async Task<List<AuctionListRow>> GetList(string? status, int? categoryId, string? sort,
+        int? sellerId = null, int? buyerId = null)
+    {
+        await using var connection = new MySqlConnection(connectionString);
+        await connection.OpenAsync();
+        // ORDER BY kan inte parametreras i MySQL – OrderBy(sort) returnerar
+        // ett vitlistat uttryck (AuctionRules.ValidSorts), så ingen
+        // användarinput når SQL-strängen.
+        string sql = """
+            SELECT a.id, a.name, a.start_time, a.end_time, a.start_price, a.seller_id, a.cancelled_at,
+                   v.brand, v.model, v.year, v.description, v.vehicle_category_id,
+                   c.name AS category_name,
+                   COALESCE(MAX(b.amount), a.start_price) AS current_price,
+                   COUNT(b.id) AS bid_count
+            FROM auctions a
+            INNER JOIN vehicles v ON v.id = a.vehicle_id
+            LEFT JOIN vehicle_categories c ON c.id = v.vehicle_category_id
+            LEFT JOIN bids b ON b.auction_id = a.id
+            WHERE (@status IS NULL
+                OR (@status = 'cancelled' AND a.cancelled_at IS NOT NULL)
+                OR (@status = 'upcoming'  AND a.cancelled_at IS NULL AND a.start_time > NOW(6))
+                OR (@status = 'active'    AND a.cancelled_at IS NULL AND a.start_time <= NOW(6) AND a.end_time > NOW(6))
+                OR (@status = 'ended'     AND a.cancelled_at IS NULL AND a.end_time <= NOW(6)))
+              AND (@categoryId IS NULL OR v.vehicle_category_id = @categoryId)
+              AND (@sellerId IS NULL OR a.seller_id = @sellerId)
+              AND (@buyerId IS NULL OR a.id IN (SELECT auction_id FROM bids WHERE buyer_id = @buyerId))
+            GROUP BY a.id, a.name, a.start_time, a.end_time, a.start_price, a.seller_id, a.cancelled_at,
+                     v.brand, v.model, v.year, v.description, v.vehicle_category_id, c.name
+            ORDER BY
+            """ + OrderBy(sort);
+        await using var command = new MySqlCommand(sql, connection);
+        command.Parameters.AddWithValue("@status", (object?)status ?? DBNull.Value);
+        command.Parameters.AddWithValue("@categoryId", (object?)categoryId ?? DBNull.Value);
+        command.Parameters.AddWithValue("@sellerId", (object?)sellerId ?? DBNull.Value);
+        command.Parameters.AddWithValue("@buyerId", (object?)buyerId ?? DBNull.Value);
+        await using var reader = await command.ExecuteReaderAsync();
+        List<AuctionListRow> rows = [];
+        while (await reader.ReadAsync())
+        {
+            rows.Add(new AuctionListRow(
+                reader.GetInt32("id"), reader.GetString("name"),
+                new DateTimeOffset(DateTime.SpecifyKind(reader.GetDateTime("start_time"), DateTimeKind.Utc)),
+                new DateTimeOffset(DateTime.SpecifyKind(reader.GetDateTime("end_time"), DateTimeKind.Utc)),
+                reader.GetDecimal("start_price"),
+                reader.GetInt32("seller_id"),
+                // GetOrdinal: MySqlConnector saknar IsDBNull(string)-overload.
+                reader.IsDBNull(reader.GetOrdinal("cancelled_at")) ? null
+                    : new DateTimeOffset(DateTime.SpecifyKind(reader.GetDateTime("cancelled_at"), DateTimeKind.Utc)),
+                reader.GetString("brand"), reader.GetString("model"), reader.GetInt32("year"),
+                reader.GetString("description"), reader.GetInt32("vehicle_category_id"),
+                reader.IsDBNull(reader.GetOrdinal("category_name")) ? null : reader.GetString("category_name"),
+                reader.GetDecimal("current_price"), reader.GetInt32("bid_count")));
+        }
+        return rows;
+    }
+
+    // Vitlistade sorteringar (AuctionRules.ValidSorts). Unknown ->
+    // default newest.
+    private static string OrderBy(string? sort) => (sort ?? "newest") switch
+    {
+        "endingSoon" => "a.end_time ASC",
+        "endingLatest" => "a.end_time DESC",
+        "priceAsc" => "current_price ASC",
+        "priceDesc" => "current_price DESC",
+        _ => "a.id DESC",
+    };
+
     // Auktioner som användaren har lagt bud i, oavsett status.
     public async Task<List<Auction>> GetWithBidsByBuyer(int buyerId)
     {

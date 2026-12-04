@@ -55,4 +55,15 @@ public static class AuctionRules
             return "ended";
         return "active";
     }
+
+    // Tillåtna värden för listendpointens query-parametrar status/sort.
+    // Sort-värdena motsvarar de ORDER BY-alternativ som
+    // AuctionRepository.OrderBy (vitlistat, ingen SQL-injektion) kan
+    // generera.
+    public static readonly string[] ValidStatuses = ["upcoming", "active", "ended", "cancelled"];
+    public static readonly string[] ValidSorts = ["newest", "endingSoon", "endingLatest", "priceAsc", "priceDesc"];
+
+    public static bool IsValidStatus(string? value) => value is not null && Array.IndexOf(ValidStatuses, value) >= 0;
+
+    public static bool IsValidSort(string? value) => value is not null && Array.IndexOf(ValidSorts, value) >= 0;
 }

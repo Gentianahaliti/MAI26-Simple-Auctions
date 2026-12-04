@@ -2,6 +2,5 @@
   <Folder Name="/simple-auctions-main/">
     <Project Path="simple-auctions-main/SimpleAuctions.csproj" />
   </Folder>
-  <Project Path="SimpleAuctions.csproj" />
   <Project Path="SimpleAuctions.Tests/SimpleAuctions.Tests.csproj" />
 </Solution>

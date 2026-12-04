@@ -1,16 +1,28 @@
-feat: datamodell för målmodellen – fordon, auktionsfönster, kategori, admin
+feat: list-/detalj-/ägarvyer, admin-avbrytning och fordonsregistrering
 
-- Nya: Vehicle, VehicleCategory (modeller) + VehicleRepository
-- Auction: name, vehicleId, startTime, endTime, startPrice, sellerId,
-  cancelledAt; nya queryer GetBySeller / GetWithBidsByBuyer / Cancel
-  (villkorsstyrd UPDATE som speglar AuctionRules.CanCancel)
-- User: firstName, lastName, isAdmin; admin-flaggan sparas i sessionen
-  vid inloggning (Int32 0/1 – SessionExtensions saknar bool-lager)
-- POST /api/auctions: fordonsvalidering (404/409, uq_auctions_vehicle
-  som sista skyddslinjen), fönster- + kategoriminimum-kontroll
-  (AuctionRules.ValidateWindow / ValidateStartPrice)
-- BidRepository: self-bid (B8) och första bud >= startpris (B4) i den
-  låsta SELECT
+- GET /api/auctions: filter på status (upcoming/active/ended/cancelled)
+  och kategori samt vitlistad sort (newest/endingSoon/endingLatest/
+  priceAsc/priceDesc – OrderBy bygger SQL-uttryck, ingen injektion);
+  status i svaret härleds i endpointen via AuctionRules.Status
+- GET /api/auctions/my: egna auktioner, alla statusar (inkl. utan bud)
+- GET /api/auctions/my-bids: auktioner jag har lagt bud i, alla statusar
+- GET /api/auctions/{id}: detalj med fordon, kategori, budhistorik,
+  sold/vinnare (såld = avslutad, inte avbruten, minst ett bud)
+- POST /api/auctions/{id}/cancel: admin-åtgärd via session-flaggan
+  IsAdmin (403 annars); bara pågående kan avbrytas, villkorsstyrd
+  UPDATE som sista skyddslinje mot race vid sluttiden
+- POST /api/vehicles: fordonsregistrering för inloggade (A1) med
+  validering (1–100/1000/1900–nu, kategori 404); GET /api/vehicle-categories
+- AuctionRepository.GetList: listprojektion (current_price = högsta
+  bud annars startpris, bid_count), statusfilter mot NOW(6) med samma
+  gränssemantik som AuctionRules.Status
+- AuctionRules: ValidStatuses/ValidSorts + IsValidStatus/IsValidSort
+- Buildfix: ToListResponse var lokal funktion med 'private static'
+  (olagligt i C# – gav CS1513/CS1022), flyttad till klassnivå;
+  (int?)-cast för winnerId (Bid.BuyerId är icke-nullbar int);
+  Results.Json 403 (Results.Forbidden existerar inte – Results.Forbid
+  tar AuthenticationProperties); Cast<object> (List<T> är invariant)
+- slnx: borttagen spökreferens till SimpleAuctions.csproj i roten
 
-58/58 enhetstester gröna, bygg rent.
+58/58 enhetstester gröna, bygg rent (0 fel, 0 varningar).
 
