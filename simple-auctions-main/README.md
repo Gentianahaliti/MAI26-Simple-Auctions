@@ -40,7 +40,7 @@ API:et kör på `http://localhost:5000` med den medföljande utvecklingsprofilen
 | `Database/seed.sql` | Testdata för testning (idempotent) |
 | `Database/reset.sql` | Full återställning, raderar databasen (endast testning) |
 
-En budläggning går från endpoint till BidRepository, som kontrollerar att auktionen finns, anropar `BidRules.Validate(amount)` och sparar budet. Budreglerna är avsiktligt ofullständiga: studenterna ska undersöka och vidareutveckla dem.
+En budläggning går från endpoint till BidRepository, som kontrollerar att auktionen finns, anropar `BidRules` (belopp, decimaler och minsta höjning enligt prisklasser) och sparar budet i en transaktion med radlåsning. Regelverket är specificerat i `Documentation/BidRules.md`; teststrategi och avvikelser i `Documentation/test-plan.md`.
 
 ## Databas och regler
 

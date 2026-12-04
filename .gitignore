@@ -1,0 +1,11 @@
+# .NET build artifacts (hela repoet; simple-auctions-main har eget .gitignore)
+**/bin/
+**/obj/
+
+# IDE
+.vs/
+*.user
+
+# Lokala konfigurationer/secrets – checkas aldrig in
+appsettings.*.local.json
+*.pfx
