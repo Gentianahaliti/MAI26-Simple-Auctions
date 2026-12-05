@@ -1,6 +1,6 @@
 using SimpleAuctions.DTOs;
 using SimpleAuctions.Repositories;
-
+using SimpleAuctions.Rules;
 namespace SimpleAuctions.Endpoints;
 
 public static class AuctionEndpoints
@@ -18,21 +18,30 @@ public static class AuctionEndpoints
             var highest = history.FirstOrDefault();
             return Results.Ok(new
             {
-                auction.Id, auction.Name, auction.EndTime, auction.SellerId,
-                ended, currentPrice = highest?.Amount,
+                auction.Id,
+                auction.Name,
+                auction.EndTime,
+                auction.SellerId,
+                ended,
+                currentPrice = highest?.Amount,
                 winnerId = ended ? highest?.BuyerId : null,
                 bids = history
             });
         });
         group.MapPost("", async (CreateAuctionDto data, HttpContext context, AuctionRepository repository) =>
-        {
-            int? sellerId = context.Session.GetInt32("UserId");
-            if (sellerId is null) return Results.Unauthorized();
-            if (string.IsNullOrWhiteSpace(data.Name) || data.Name.Trim().Length > 200
-                || data.EndTime <= DateTimeOffset.UtcNow || data.EndTime.Year < 1000)
-                return Results.BadRequest(new { message = "Name (1–200 characters) and a future endTime are required." });
-            var auction = await repository.Create(data.Name.Trim(), data.EndTime, sellerId.Value);
-            return Results.Created($"/api/auctions/{auction.Id}", auction);
-        });
+{
+    int? sellerId = context.Session.GetInt32("UserId");
+    if (sellerId is null) return Results.Unauthorized();
+    if (string.IsNullOrWhiteSpace(data.Name) || data.Name.Trim().Length > 200
+        || data.EndTime <= DateTimeOffset.UtcNow || data.EndTime.Year < 1000)
+        return Results.BadRequest(new { message = "Name (1-200 characters) and a valid future EndTime are required." });
+
+    var timeError = AuctionRules.ValidateTimes(data.StartTime, data.EndTime);
+    if (timeError is not null)
+        return Results.BadRequest(new { message = timeError });
+
+    var auction = await repository.Create(data.Name.Trim(), data.StartTime!.Value, data.EndTime, sellerId.Value);
+    return Results.Created($"/api/auctions/{auction.Id}", auction);
+});
     }
-}
+}    
