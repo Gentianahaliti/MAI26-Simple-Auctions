@@ -8,7 +8,7 @@ public class UserRepository(IConfiguration configuration)
     private readonly string connectionString = configuration.GetConnectionString("AuctionDatabase")
         ?? throw new InvalidOperationException("Missing ConnectionStrings:AuctionDatabase.");
 
-    public async Task<User?> GetByEmail(string email)
+    public virtual async Task<User?> GetByEmail(string email)
     {
         await using var connection = new MySqlConnection(connectionString);
         await connection.OpenAsync();
@@ -21,7 +21,7 @@ public class UserRepository(IConfiguration configuration)
             : null;
     }
 
-    public async Task<User?> GetById(int id)
+    public virtual async Task<User?> GetById(int id)
     {
         await using var connection = new MySqlConnection(connectionString);
         await connection.OpenAsync();
@@ -34,7 +34,7 @@ public class UserRepository(IConfiguration configuration)
             : null;
     }
 
-    public async Task<User> Create(string email, string passwordHash)
+    public virtual async Task<User> Create(string email, string passwordHash)
     {
         await using var connection = new MySqlConnection(connectionString);
         await connection.OpenAsync();
