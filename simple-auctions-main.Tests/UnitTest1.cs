@@ -80,6 +80,71 @@ public class AuctionEndpointsTests
         }
     }
 
+    [Fact]
+    public async Task GetMyBidAuctionsRequiresAuthentication()
+    {
+        string connectionString = GetTestConnectionString();
+
+        await using var app = await StartApiAsync(connectionString);
+        using var client = CreateClient(app);
+        using var response = await client.GetAsync("/api/auctions/my-bids");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetMyBidAuctionsReturnsUniqueAuctionsForSignedInBidder()
+    {
+        string connectionString = GetTestConnectionString();
+        await VerifyTestDatabaseAsync(connectionString);
+
+        string prefix = $"e4-{Guid.NewGuid():N}";
+        await using var connection = new MySqlConnection(connectionString);
+        await connection.OpenAsync();
+
+        try
+        {
+            int sellerId = await InsertUserAsync(connection, $"{prefix}-seller@example.test");
+            int bidderId = await InsertUserAsync(connection, $"{prefix}-bidder@example.test");
+            int otherBidderId = await InsertUserAsync(connection, $"{prefix}-other-bidder@example.test");
+            int categoryId = await GetCarCategoryIdAsync(connection);
+            DateTime now = DateTime.UtcNow;
+
+            int endedAuctionId = await InsertAuctionAsync(connection, prefix, "ended-with-multiple-bids",
+                sellerId, categoryId, now.AddDays(-4), now.AddDays(-3), now.AddDays(-1));
+            int activeAuctionId = await InsertAuctionAsync(connection, prefix, "active-with-bid",
+                sellerId, categoryId, now.AddDays(-1), now.AddHours(-1), now.AddDays(1));
+            int otherOnlyAuctionId = await InsertAuctionAsync(connection, prefix, "ended-with-other-bid",
+                sellerId, categoryId, now.AddDays(-4), now.AddDays(-3), now.AddDays(-1));
+
+            await InsertBidAsync(connection, bidderId, endedAuctionId, 12000m);
+            await InsertBidAsync(connection, bidderId, endedAuctionId, 13000m);
+            await InsertBidAsync(connection, bidderId, activeAuctionId, 11000m);
+            await InsertBidAsync(connection, otherBidderId, otherOnlyAuctionId, 12500m);
+
+            await using var app = await StartApiAsync(connectionString);
+            using var client = CreateClient(app);
+            await LoginAsync(client, $"{prefix}-bidder@example.test");
+
+            using var response = await client.GetAsync(
+                $"/api/auctions/my-bids?userId={otherBidderId}");
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            List<Auction>? auctions = await response.Content.ReadFromJsonAsync<List<Auction>>();
+            Assert.NotNull(auctions);
+            Assert.Equal(2, auctions.Count);
+            Assert.Equal(new[]
+            {
+                $"{prefix}-active-with-bid",
+                $"{prefix}-ended-with-multiple-bids"
+            }, auctions.Select(auction => auction.Name).OrderBy(name => name, StringComparer.Ordinal));
+            Assert.Equal(2, auctions.Select(auction => auction.Id).Distinct().Count());
+        }
+        finally
+        {
+            await DeleteTestDataAsync(connection, prefix);
+        }
+    }
+
     private static string GetTestConnectionString()
     {
         string? connectionString = Environment.GetEnvironmentVariable("E1_TEST_CONNECTION_STRING");
