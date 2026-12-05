@@ -71,6 +71,7 @@ En budläggning går från endpoint till BidRepository, som kontrollerar att auk
 | DELETE | /api/auth/login | Logga ut |
 | GET | /api/auctions | Lista auktioner |
 | GET | /api/auctions/mine | Visa inloggad säljares auktioner, även kommande och avslutade auktioner med eller utan bud |
+| GET | /api/auctions/my-bids | Visa auktioner som den inloggade användaren har lagt bud på, inklusive avslutade auktioner |
 | GET | /api/auctions/{id} | Visa auktion, bud och resultat |
 | POST | /api/auctions | Skapa auktion |
 | GET | /api/auctions/{id}/bids | Visa öppna bud |
