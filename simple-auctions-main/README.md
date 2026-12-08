@@ -8,6 +8,7 @@ Du behöver .NET 10 SDK och MySQL 8.0.16 eller senare (exempelvis MySQL 8.4).
 
 1. Klona repositoryt och gå till projektmappen.
 2. Kör `Database/script.sql` i din SQL-klient. Skriptet skapar databas, tabeller och databaskonton utan att radera befintlig data och är säkert att köra om. Behöver du starta om från början (endast testning) raderar `Database/reset.sql` databasen – kör sedan `script.sql` igen.
+   För en redan befintlig databas, kör först `Database/migrations/20261205_b3_personbil_category.sql`; `script.sql` ändrar inte befintliga tabeller.
 3. Skapa ett separat databaskonto. Kör med ett administratörskonto och välj ett eget lösenord:
 
 ```sql
@@ -50,13 +51,15 @@ En budläggning går från endpoint till BidRepository, som kontrollerar att auk
 | auctions | id, name, end_time, seller_id |
 | bids | id, amount, time, buyer_id, auction_id |
 
-- Auktioner startar direkt och måste ha namn och en framtida sluttid.
+- Auktioner skapas med fordonsuppgifter, startpris, starttid och sluttid.
+- Kategorierna `Bilar`, `Yrkesfordon`, `Sportbil` och `Personbil` lagras separat som `bilar`, `yrkesfordon`, `sportbilar` och `personbil`. API:ts auktioner returnerar kategorin med dess API-namn.
+- `min_start_price` kan vara `NULL` när inget minimipris är konfigurerat. B3 lägger inte till någon minimiprisvalidering.
 - Budregel att beloppet får ha högst två decimaler.
 - Inloggning krävs för att skapa auktioner och bud.
 - Alla tider lagras i UTC. Skicka `endTime` som ISO 8601 med `Z` eller explicit offset.
 - Säljare och köpare tas från sessionen. Budets tid sätts av servern.
 - Auktionens status härleds från tiden.
-- Det finns inga startpriser, reservationspriser, dolda bud, adminroller, ändrings-/raderingsfunktioner eller alternativa auktionstyper.
+- Det finns inga reservationspriser, dolda bud, adminroller, ändrings-/raderingsfunktioner eller alternativa auktionstyper.
 
 `GET /api/auctions/{id}` visar även `ended`, `currentPrice`, `winnerId` och `bids`. Pris är `null` före första budet och vinnare är `null` före avslut eller om bud saknas. Dessa värden lagras inte separat.
 
@@ -70,7 +73,7 @@ En budläggning går från endpoint till BidRepository, som kontrollerar att auk
 | GET | /api/auth/login | Kontrollera inloggning |
 | DELETE | /api/auth/login | Logga ut |
 | GET | /api/auctions | Lista auktioner |
-| GET | /api/auctions/{id} | Visa auktion, bud och resultat |
+| GET | /api/auctions/{id} | Visa auktion, kategori, bud och resultat |
 | POST | /api/auctions | Skapa auktion |
 | GET | /api/auctions/{id}/bids | Visa öppna bud |
 | POST | /api/auctions/{id}/bids | Lägg bud |
@@ -84,7 +87,17 @@ Exempel på request bodies:
 Samma format används för registrering och inloggning.
 
 ```json
-{ "name": "En gammal synt", "endTime": "2030-01-01T12:00:00Z" }
+{
+  "name": "Volvo V70",
+  "startTime": "2030-01-01T10:00:00Z",
+  "endTime": "2030-01-01T12:00:00Z",
+  "startPrice": 10000,
+  "brand": "Volvo",
+  "model": "V70",
+  "description": "Välbevarad bil",
+  "year": 2018,
+  "category": "Personbil"
+}
 ```
 
 ## Avgränsning

@@ -3,7 +3,7 @@
 -- databaskonton
 --
 -- Domän: engelsk (stigande) auktion på fordon:
---   bilar, yrkesfordon, sportbilar
+--   bilar, yrkesfordon, sportbilar, personbil
 --
 -- Kör med ett konto som har privilegium CREATE USER (t.ex. root):
 --     mysql -u root -p < Database/script.sql
@@ -20,7 +20,9 @@
 -- Obs: skriptet uppdaterar inte schemat på tabeller som
 -- redan finns. För full återställning (raderar all data,
 -- endast för testning) kör i stället Database/reset.sql och
--- kör sedan detta skript igen.
+-- kör sedan detta skript igen. På befintliga databaser ska
+-- Database/migrations/20261205_b3_personbil_category.sql
+-- köras före detta skript.
 -- =============================================================
 
 SET NAMES utf8mb4;
@@ -41,23 +43,24 @@ CREATE TABLE IF NOT EXISTS users (
     email         VARCHAR(254)  NOT NULL,
     first_name    VARCHAR(100)  NOT NULL,
     last_name     VARCHAR(100)  NOT NULL,
-    password_hash VARCHAR(512)  NOT NULL,
+    password_hash VARCHAR(255)  NOT NULL,
     is_admin      TINYINT(1)    NOT NULL DEFAULT 0,
     created_at    DATETIME(6)   NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     CONSTRAINT uq_users_email UNIQUE (email)
 ) ENGINE=InnoDB;
 
 -- -------------------------------------------------------------
--- vehicle_categories – fordonstyper med minsta tillåtna
--- startpris per typ. En auktions startpris får inte ligga
--- under kategorins minimum (valideras av applikationen).
+-- vehicle_categories – fordonstyper. NULL för min_start_price
+-- betyder att inget minimipris är konfigurerat ännu; B3 använder
+-- kategorin men implementerar ingen minimiprisregel.
 -- -------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS vehicle_categories (
     id              INT AUTO_INCREMENT PRIMARY KEY,
     name            VARCHAR(50)   NOT NULL,
-    min_start_price DECIMAL(12,2) NOT NULL,
+    min_start_price DECIMAL(12,2) NULL,
     CONSTRAINT uq_vehicle_categories_name UNIQUE (name),
-    CONSTRAINT ck_vehicle_categories_min CHECK (min_start_price > 0)
+    CONSTRAINT ck_vehicle_categories_min
+        CHECK (min_start_price IS NULL OR min_start_price > 0)
 ) ENGINE=InnoDB;
 
 -- Kategori-seed är idempotent: saknade kategorier läggs till,
@@ -67,6 +70,12 @@ INSERT INTO vehicle_categories (name, min_start_price) VALUES
     ('yrkesfordon',  25000.00),
     ('sportbilar',   50000.00)
 ON DUPLICATE KEY UPDATE min_start_price = VALUES(min_start_price);
+
+-- Personbil är en separat kategori. Behåll ett eventuellt redan
+-- konfigurerat pris; B3 lämnar det NULL på nya installationer.
+INSERT INTO vehicle_categories (name, min_start_price) VALUES
+    ('personbil', NULL)
+ON DUPLICATE KEY UPDATE name = VALUES(name);
 
 -- -------------------------------------------------------------
 -- vehicles – fordonet som auktioneras ut. Märke, modell,
