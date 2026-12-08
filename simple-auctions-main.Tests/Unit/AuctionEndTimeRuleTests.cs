@@ -13,9 +13,13 @@ namespace simple_auctions_main.Tests.Unit;
 ///     1 second after now              -> in the future
 ///     1 hour after now                -> in the future
 ///     1 year after now                -> in the future
+///     exactly now (but timezone +2h)  -> not in the future
+///     now + 1s (timezone +2h)         -> in the future
 ///     
 ///     note 1:     the reference/inparameter "now" is defined in the tests, 
 ///                 which makes the tests independent from what time they are run
+///     note 2:     the reference/inparameter "_timeNow" ensures that hours of the day
+///                 doesnt matter
 /// </summary>  
 
 [Trait("Category", "Unit")]
@@ -24,6 +28,9 @@ public class AuctionEndTimeRuleTests
 {
     // "_now" is fixed to 1 Jan 2030, 12:00:00 UTC, private = only for this test, readonly = cannot be changed after creation
     private readonly DateTimeOffset _now = new DateTimeOffset(2030, 1, 1, 12, 0, 0, TimeSpan.Zero);
+
+    // "_testNow" is fixed to 1 Jan 2030, 12:00:00 UTC + 2h. +2h is to check that the test is not dependent on the time of the day
+    private readonly DateTimeOffset _testNow = new DateTimeOffset(2030, 1, 1, 12, 0, 0, TimeSpan.FromHours(2));
 
     [Fact]
     public void EndTime_OneYearBeforeNow_IsNotInFuture()
@@ -137,6 +144,33 @@ public class AuctionEndTimeRuleTests
 
         // Act: ask the rule if end time is in the future
         bool result = AuctionRules.IsEndTimeInFuture(endTime, _now);
+
+        // Assert: that end time should be in the future
+        Assert.True(result);
+    }
+
+    // TEsts for UTC + 2h
+    [Fact]
+    public void EndTime_ExactlyNowUtcTimePlusTwoHours_IsNotInFuture()
+    {
+        // Arrange: set the end time to exactly now
+        DateTimeOffset endTime = _testNow;
+
+        // Act: ask the rule if end time is in the future
+        bool result = AuctionRules.IsEndTimeInFuture(endTime, _testNow);
+
+        // Assert: that end time should not be in the future
+        Assert.False(result);
+    }
+
+    [Fact]
+    public void EndTime_OneSecondUtcTimePlusTwoHours_IsInFuture()
+    {
+        // Arrange: set end time to UTC(2h) + 1s
+        DateTimeOffset endTime = _testNow.AddSeconds(1);
+
+        // Act: ask the rule if end time is in the future
+        bool result = AuctionRules.IsEndTimeInFuture(endTime, _testNow);
 
         // Assert: that end time should be in the future
         Assert.True(result);
