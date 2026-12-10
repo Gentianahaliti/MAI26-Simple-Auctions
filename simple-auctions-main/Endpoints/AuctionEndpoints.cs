@@ -29,8 +29,11 @@ public static class AuctionEndpoints
         {
             int? sellerId = context.Session.GetInt32("UserId");
             if (sellerId is null) return Results.Unauthorized();
-            if (AuctionRules.ValidateName(data.Name) is not null //NAH - Rule 12 method called from AuctionRules
-                || data.EndTime <= DateTimeOffset.UtcNow || data.EndTime.Year < 1000)
+            DateTimeOffset now = DateTimeOffset.UtcNow;
+            bool endTimeIsInFuture = AuctionRules.IsEndTimeInFuture(data.EndTime, now);
+            if (AuctionRules.ValidateName(data.Name) is not null
+                || endTimeIsInFuture == false
+                || data.EndTime.Year < 1000)
                 return Results.BadRequest(new { message = "Name (1–200 characters) and a future endTime are required." });
             var auction = await repository.Create(data.Name.Trim(), data.EndTime, sellerId.Value);
             return Results.Created($"/api/auctions/{auction.Id}", auction);
