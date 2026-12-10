@@ -15,9 +15,32 @@ jobs:
   validate:
     name: Restore, build and test
     runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-root-password
+        ports:
+          - 3307:3306
+        options: >-
+          --health-cmd="mysqladmin ping --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+          --health-start-period=30s
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Initialize isolated MySQL schema
+        env:
+          MYSQL_CONTAINER_ID: ${{ job.services.mysql.id }}
+          MYSQL_ROOT_PASSWORD: ci-root-password
+        run: |
+          docker exec -i \
+            -e MYSQL_PWD="$MYSQL_ROOT_PASSWORD" \
+            "$MYSQL_CONTAINER_ID" \
+            mysql --user=root < simple-auctions-main/Database/script.sql
 
       - name: Set up .NET 10
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -31,6 +54,8 @@ jobs:
         run: dotnet build MySolution.slnx --configuration Release --no-restore
 
       - name: Run xUnit tests
+        env:
+          E1_TEST_CONNECTION_STRING: "Server=127.0.0.1;Port=3307;Database=simple_auctions;User ID=auctionuser;Password=BytMigApp1!;"
         run: >-
           dotnet test MySolution.slnx
           --configuration Release
@@ -60,7 +85,7 @@ jobs:
         env:
           ASPNETCORE_URLS: http://127.0.0.1:5000
           ASPNETCORE_ENVIRONMENT: Development
-          ConnectionStrings__AuctionDatabase: "Server=127.0.0.1;Port=1;Database=ci_no_db;User ID=ci;Password=ci;"
+          ConnectionStrings__AuctionDatabase: "Server=127.0.0.1;Port=3307;Database=simple_auctions;User ID=auctionuser;Password=BytMigApp1!;"
         run: |
           dotnet run --project simple-auctions-main/SimpleAuctions.csproj --configuration Release --no-build --no-restore --no-launch-profile > "$RUNNER_TEMP/simple-auctions-api.log" 2>&1 &
           echo "$!" > "$RUNNER_TEMP/simple-auctions-api.pid"
