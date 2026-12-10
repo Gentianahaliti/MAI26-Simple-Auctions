@@ -1,5 +1,6 @@
 using SimpleAuctions.DTOs;
 using SimpleAuctions.Repositories;
+using SimpleAuctions.Rules;
 
 namespace SimpleAuctions.Endpoints;
 
@@ -40,8 +41,11 @@ public static class AuctionEndpoints
         {
             int? sellerId = context.Session.GetInt32("UserId");
             if (sellerId is null) return Results.Unauthorized();
+            DateTimeOffset now = DateTimeOffset.UtcNow;
+            bool endTimeIsInFuture = AuctionRules.IsEndTimeInFuture(data.EndTime, now);
             if (string.IsNullOrWhiteSpace(data.Name) || data.Name.Trim().Length > 200
-                || data.EndTime <= DateTimeOffset.UtcNow || data.EndTime.Year < 1000)
+                || endTimeIsInFuture == false
+                || data.EndTime.Year < 1000)
                 return Results.BadRequest(new { message = "Name (1–200 characters) and a future endTime are required." });
             var auction = await repository.Create(data.Name.Trim(), data.EndTime, sellerId.Value);
             return Results.Created($"/api/auctions/{auction.Id}", auction);

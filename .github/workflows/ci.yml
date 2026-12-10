@@ -1,0 +1,117 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - dev
+  push:
+    branches:
+      - dev
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Restore, build and test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore NuGet packages
+        run: dotnet restore MySolution.slnx
+
+      - name: Build solution
+        run: dotnet build MySolution.slnx --configuration Release --no-restore
+
+      - name: Run xUnit tests
+        run: >-
+          dotnet test MySolution.slnx
+          --configuration Release
+          --no-build
+          --no-restore
+          --logger "trx;LogFileName=tests.trx"
+          --results-directory TestResults
+
+      - name: Upload xUnit results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: xunit-test-results
+          path: TestResults/**/*.trx
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      - name: Install Newman
+        run: npm install --global newman@6
+
+      - name: Start API
+        env:
+          ASPNETCORE_URLS: http://127.0.0.1:5000
+          ASPNETCORE_ENVIRONMENT: Development
+          ConnectionStrings__AuctionDatabase: "Server=127.0.0.1;Port=1;Database=ci_no_db;User ID=ci;Password=ci;"
+        run: |
+          dotnet run --project simple-auctions-main/SimpleAuctions.csproj --configuration Release --no-build --no-restore --no-launch-profile > "$RUNNER_TEMP/simple-auctions-api.log" 2>&1 &
+          echo "$!" > "$RUNNER_TEMP/simple-auctions-api.pid"
+
+      - name: Wait for API
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:5000/ > /dev/null; then
+              echo "API is ready."
+              exit 0
+            fi
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/simple-auctions-api.log"
+          exit 1
+
+      - name: Run Newman API tests
+        run: >-
+          newman run postman/simple-auctions.postman_collection.json
+          --environment postman/ci.postman_environment.json
+          --reporters cli
+
+      - name: Stop API
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/simple-auctions-api.pid" ]; then
+            kill "$(cat "$RUNNER_TEMP/simple-auctions-api.pid")" || true
+          fi
+
+  codeql:
+    name: CodeQL / C#
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+      security-events: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        with:
+          languages: csharp
+          build-mode: autobuild
+
+      - name: Perform CodeQL analysis
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
