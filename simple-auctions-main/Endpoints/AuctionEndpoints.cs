@@ -31,7 +31,7 @@ public static class AuctionEndpoints
             if (sellerId is null) return Results.Unauthorized();
             DateTimeOffset now = DateTimeOffset.UtcNow;
             bool endTimeIsInFuture = AuctionRules.IsEndTimeInFuture(data.EndTime, now);
-            if (string.IsNullOrWhiteSpace(data.Name) || data.Name.Trim().Length > 200
+            if (AuctionRules.ValidateName(data.Name) is not null
                 || endTimeIsInFuture == false
                 || data.EndTime.Year < 1000)
                 return Results.BadRequest(new { message = "Name (1–200 characters) and a future endTime are required." });
