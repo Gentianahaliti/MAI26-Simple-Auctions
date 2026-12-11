@@ -180,6 +180,10 @@ GRANT SELECT, INSERT, UPDATE, DELETE
     ON simple_auctions.* TO 'auctionuser'@'localhost';
 GRANT SELECT, INSERT, UPDATE, DELETE
     ON simple_auctions.* TO 'auctionuser'@'%';
+GRANT SELECT, INSERT, UPDATE, DELETE
+    ON simple_auctions.* TO 'root'@'localhost';
+GRANT SELECT, INSERT, UPDATE, DELETE
+    ON simple_auctions.* TO 'root'@'%';    
 
 FLUSH PRIVILEGES;
 
