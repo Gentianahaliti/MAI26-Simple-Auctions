@@ -69,7 +69,9 @@ En budläggning går från endpoint till BidRepository, som kontrollerar att auk
 | POST | /api/auth/login | Logga in |
 | GET | /api/auth/login | Kontrollera inloggning |
 | DELETE | /api/auth/login | Logga ut |
-| GET | /api/auctions | List active auctions. Use `sort=newest` (default), `endingSoon`, `priceLow`, `priceHigh`, or `mostBids`. |
+| GET | /api/auctions | Lista auktioner. `sort`: `newest` (standard), `endingSoon`, `priceLow`, `priceHigh` eller `mostBids` |
+| GET | /api/auctions/mine | Lista inloggad säljares auktioner |
+| GET | /api/auctions/my-bids | Lista auktioner där inloggad användare har lagt bud |
 | GET | /api/auctions/{id} | Visa auktion, bud och resultat |
 | POST | /api/auctions | Skapa auktion |
 | GET | /api/auctions/{id}/bids | Visa öppna bud |
