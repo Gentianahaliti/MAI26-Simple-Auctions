@@ -183,7 +183,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE
 GRANT SELECT, INSERT, UPDATE, DELETE
     ON simple_auctions.* TO 'root'@'localhost';
 GRANT SELECT, INSERT, UPDATE, DELETE
-    ON simple_auctions.* TO 'root'@'%';    
+    ON simple_auctions.* TO 'root'@'%';
 
 FLUSH PRIVILEGES;
 

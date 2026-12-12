@@ -8,7 +8,7 @@ public class AuctionRepository(IConfiguration configuration)
     private readonly string connectionString = configuration.GetConnectionString("AuctionDatabase")
         ?? throw new InvalidOperationException("Missing ConnectionStrings:AuctionDatabase.");
 
-    public async Task<List<Auction>> GetAll(string sort = "newest")
+    public async Task<List<Auction>> GetAll(string sort = "newest", string? status = null)
     {
         string orderBy = sort switch
         {
@@ -19,6 +19,14 @@ public class AuctionRepository(IConfiguration configuration)
             "mostBids" => "(SELECT COUNT(*) FROM bids b WHERE b.auction_id = a.id) DESC, a.id ASC",
             _ => throw new ArgumentOutOfRangeException(nameof(sort), sort, "Unknown sort option.")
         };
+        string statusFilter = (status ?? "active") switch
+        {
+            "active" => "a.cancelled_at IS NULL AND a.start_time <= UTC_TIMESTAMP(6) AND a.end_time > UTC_TIMESTAMP(6)",
+            "upcoming" => "a.cancelled_at IS NULL AND a.start_time > UTC_TIMESTAMP(6)",
+            "ended" => "a.cancelled_at IS NULL AND a.start_time <= UTC_TIMESTAMP(6) AND a.end_time <= UTC_TIMESTAMP(6)",
+            "cancelled" => "a.cancelled_at IS NOT NULL",
+            _ => throw new ArgumentOutOfRangeException(nameof(status), status, "Unknown auction status.")
+        };
 
         await using var connection = new MySqlConnection(connectionString);
         await connection.OpenAsync();
@@ -26,9 +34,7 @@ public class AuctionRepository(IConfiguration configuration)
             $"""
             SELECT a.id, a.name, a.end_time, a.seller_id
             FROM auctions a
-            WHERE a.cancelled_at IS NULL
-              AND a.start_time <= UTC_TIMESTAMP(6)
-              AND a.end_time > UTC_TIMESTAMP(6)
+            WHERE {statusFilter}
             ORDER BY {orderBy};
             """, connection);
         await using var reader = await command.ExecuteReaderAsync();

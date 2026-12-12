@@ -13,7 +13,7 @@ public static class AuctionRules
             return $"Name must be at most {NameMaxLength} characters.";
         return null;
     }
-    
+
     // NAH - Rule 13: End time has to be in the future
     // True if end timei s later than now, otherwise false
     public static bool IsEndTimeInFuture(DateTimeOffset endTime, DateTimeOffset now)

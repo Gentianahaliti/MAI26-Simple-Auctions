@@ -15,12 +15,12 @@ namespace simple_auctions_main.Tests.Unit;
 ///     1 year after now                -> in the future
 ///     exactly now (but timezone +2h)  -> not in the future
 ///     now + 1s (timezone +2h)         -> in the future
-///     
-///     note 1:     the reference/inparameter "now" is defined in the tests, 
+///
+///     note 1:     the reference/inparameter "now" is defined in the tests,
 ///                 which makes the tests independent from what time they are run
 ///     note 2:     the reference/inparameter "_timeNow" ensures that hours of the day
 ///                 doesnt matter
-/// </summary>  
+/// </summary>
 
 [Trait("Category", "Unit")]
 [Trait("Rule", "13")]

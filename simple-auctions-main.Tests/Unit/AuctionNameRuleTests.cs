@@ -4,10 +4,10 @@ namespace simple_auctions_main.Tests.Unit;
 
 /// <summary>
 /// Rule 12 (datasheet "Regler", row 13) - unit test, boundary-values:
-///     
+///
 ///     Name 1-200 characters after trim (or 400 Bad Request).
 ///     limits: emty (0), whitespace, 1, 200 and 201 characters.
-/// 
+///
 /// Tests AuctionRules.ValidateName directly, without HTTP nor database.
 /// ValidateName returns null when the name is valid, else an error message.
 /// </summary>
