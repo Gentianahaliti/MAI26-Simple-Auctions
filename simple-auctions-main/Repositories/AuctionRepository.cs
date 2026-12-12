@@ -8,12 +8,29 @@ public class AuctionRepository(IConfiguration configuration)
     private readonly string connectionString = configuration.GetConnectionString("AuctionDatabase")
         ?? throw new InvalidOperationException("Missing ConnectionStrings:AuctionDatabase.");
 
-    public async Task<List<Auction>> GetAll()
+    public async Task<List<Auction>> GetAll(string sort = "newest")
     {
+        string orderBy = sort switch
+        {
+            "newest" => "a.created_at DESC, a.id ASC",
+            "endingSoon" => "a.end_time ASC, a.id ASC",
+            "priceLow" => "COALESCE((SELECT MAX(b.amount) FROM bids b WHERE b.auction_id = a.id), a.start_price) ASC, a.id ASC",
+            "priceHigh" => "COALESCE((SELECT MAX(b.amount) FROM bids b WHERE b.auction_id = a.id), a.start_price) DESC, a.id ASC",
+            "mostBids" => "(SELECT COUNT(*) FROM bids b WHERE b.auction_id = a.id) DESC, a.id ASC",
+            _ => throw new ArgumentOutOfRangeException(nameof(sort), sort, "Unknown sort option.")
+        };
+
         await using var connection = new MySqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new MySqlCommand(
-            "SELECT id, name, end_time, seller_id FROM auctions ORDER BY id;", connection);
+            $"""
+            SELECT a.id, a.name, a.end_time, a.seller_id
+            FROM auctions a
+            WHERE a.cancelled_at IS NULL
+              AND a.start_time <= UTC_TIMESTAMP(6)
+              AND a.end_time > UTC_TIMESTAMP(6)
+            ORDER BY {orderBy};
+            """, connection);
         await using var reader = await command.ExecuteReaderAsync();
         List<Auction> auctions = [];
         while (await reader.ReadAsync())

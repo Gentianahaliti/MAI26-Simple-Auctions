@@ -9,7 +9,17 @@ public static class AuctionEndpoints
     public static void MapAuctionEndpoints(this WebApplication app)
     {
         var group = app.MapGroup("/api/auctions");
-        group.MapGet("", async (AuctionRepository repository) => Results.Ok(await repository.GetAll()));
+        group.MapGet("", async (string? sort, AuctionRepository repository) =>
+        {
+            try
+            {
+                return Results.Ok(await repository.GetAll(sort ?? "newest"));
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                return Results.BadRequest(new { message = "Unknown sort option." });
+            }
+        });
         group.MapGet("/mine", async (HttpContext context, AuctionRepository repository) =>
         {
             int? sellerId = context.Session.GetInt32("UserId");
@@ -44,8 +54,7 @@ public static class AuctionEndpoints
             DateTimeOffset now = DateTimeOffset.UtcNow;
             bool endTimeIsInFuture = AuctionRules.IsEndTimeInFuture(data.EndTime, now);
             if (AuctionRules.ValidateName(data.Name) is not null
-                || endTimeIsInFuture == false
-                || data.EndTime.Year < 1000)
+                || !endTimeIsInFuture)
                 return Results.BadRequest(new { message = "Name (1–200 characters) and a future endTime are required." });
             var auction = await repository.Create(data.Name.Trim(), data.EndTime, sellerId.Value);
             return Results.Created($"/api/auctions/{auction.Id}", auction);

@@ -32,6 +32,64 @@ public class AuctionEndpointsTests
     }
 
     [Fact]
+    public async Task GetAllReturnsActiveAuctionsNewestFirst()
+    {
+        string connectionString = GetTestConnectionString();
+        await VerifyTestDatabaseAsync(connectionString);
+
+        string prefix = $"e1-{Guid.NewGuid():N}";
+        await using var connection = new MySqlConnection(connectionString);
+        await connection.OpenAsync();
+
+        try
+        {
+            int sellerId = await InsertUserAsync(connection, $"{prefix}-seller@example.test");
+            int categoryId = await GetCarCategoryIdAsync(connection);
+            DateTime now = DateTime.UtcNow;
+
+            await InsertAuctionAsync(connection, prefix, "active", sellerId, categoryId,
+                now.AddHours(-2), now.AddDays(-1), now.AddDays(1));
+            await InsertAuctionAsync(connection, prefix, "tie-first", sellerId, categoryId,
+                now.AddHours(-1), now.AddDays(-1), now.AddDays(1));
+            await InsertAuctionAsync(connection, prefix, "tie-second", sellerId, categoryId,
+                now.AddHours(-1), now.AddDays(-1), now.AddDays(1));
+            await InsertAuctionAsync(connection, prefix, "newest", sellerId, categoryId,
+                now.AddMinutes(-30), now.AddDays(-1), now.AddDays(1));
+            await InsertAuctionAsync(connection, prefix, "upcoming", sellerId, categoryId,
+                now.AddMinutes(-1), now.AddDays(1), now.AddDays(2));
+            await InsertAuctionAsync(connection, prefix, "ended", sellerId, categoryId,
+                now.AddMinutes(-1), now.AddDays(-2), now.AddDays(-1));
+            await InsertAuctionAsync(connection, prefix, "cancelled", sellerId, categoryId,
+                now, now.AddDays(-1), now.AddDays(1), now);
+
+            var configuration = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["ConnectionStrings:AuctionDatabase"] = connectionString
+                })
+                .Build();
+            var repository = new AuctionRepository(configuration);
+
+            List<string> auctionNames = (await repository.GetAll())
+                .Where(auction => auction.Name.StartsWith(prefix, StringComparison.Ordinal))
+                .Select(auction => auction.Name)
+                .ToList();
+
+            Assert.Equal(new[]
+            {
+                $"{prefix}-newest",
+                $"{prefix}-tie-first",
+                $"{prefix}-tie-second",
+                $"{prefix}-active"
+            }, auctionNames);
+        }
+        finally
+        {
+            await DeleteTestDataAsync(connection, prefix);
+        }
+    }
+
+    [Fact]
     public async Task GetMyAuctionsReturnsUpcomingAndEndedAuctionsWithAndWithoutBids()
     {
         string connectionString = GetTestConnectionString();
@@ -73,6 +131,87 @@ public class AuctionEndpointsTests
                 $"{prefix}-upcoming-no-bids"
             }, auctions.Select(auction => auction.Name).OrderBy(name => name, StringComparer.Ordinal));
             Assert.All(auctions, auction => Assert.Equal(sellerId, auction.SellerId));
+        }
+        finally
+        {
+            await DeleteTestDataAsync(connection, prefix);
+        }
+    }
+
+    [Fact]
+    public async Task GetAllSupportsOtherSortOptionsAndRejectsUnknownSort()
+    {
+        string connectionString = GetTestConnectionString();
+        await VerifyTestDatabaseAsync(connectionString);
+
+        string prefix = $"e1-{Guid.NewGuid():N}";
+        await using var connection = new MySqlConnection(connectionString);
+        await connection.OpenAsync();
+
+        try
+        {
+            int sellerId = await InsertUserAsync(connection, $"{prefix}-seller@example.test");
+            int buyerId = await InsertUserAsync(connection, $"{prefix}-buyer@example.test");
+            int categoryId = await GetCarCategoryIdAsync(connection);
+            DateTime now = DateTime.UtcNow;
+            DateTime startTime = now.AddDays(-1);
+
+            int endingAfterTieId = await InsertAuctionAsync(connection, prefix, "ending-after-tie",
+                sellerId, categoryId, now.AddHours(-4), startTime, now.AddHours(1), startPrice: 10000m);
+            await InsertAuctionAsync(connection, prefix, "ending-first",
+                sellerId, categoryId, now.AddHours(-3), startTime, now.AddMinutes(30), startPrice: 20000m);
+            int endingTieId = await InsertAuctionAsync(connection, prefix, "ending-tie",
+                sellerId, categoryId, now.AddHours(-2), startTime, now.AddMinutes(30), startPrice: 10000m);
+            int mostBidsId = await InsertAuctionAsync(connection, prefix, "most-bids",
+                sellerId, categoryId, now.AddHours(-1), startTime, now.AddHours(3), startPrice: 15000m);
+
+            await InsertBidAsync(connection, buyerId, endingAfterTieId, 12000m);
+            await InsertBidAsync(connection, buyerId, endingAfterTieId, 15000m);
+            await InsertBidAsync(connection, buyerId, endingTieId, 15000m);
+            await InsertBidAsync(connection, buyerId, mostBidsId, 18000m);
+            await InsertBidAsync(connection, buyerId, mostBidsId, 20000m);
+
+            await using var app = await StartApiAsync(connectionString);
+            using var client = CreateClient(app);
+
+            Assert.Equal(new[]
+            {
+                $"{prefix}-most-bids",
+                $"{prefix}-ending-tie",
+                $"{prefix}-ending-first",
+                $"{prefix}-ending-after-tie"
+            }, await GetAuctionNamesAsync(client, "/api/auctions", prefix));
+            Assert.Equal(new[]
+            {
+                $"{prefix}-ending-first",
+                $"{prefix}-ending-tie",
+                $"{prefix}-ending-after-tie",
+                $"{prefix}-most-bids"
+            }, await GetAuctionNamesAsync(client, "/api/auctions?sort=endingSoon", prefix));
+            Assert.Equal(new[]
+            {
+                $"{prefix}-ending-after-tie",
+                $"{prefix}-ending-tie",
+                $"{prefix}-ending-first",
+                $"{prefix}-most-bids"
+            }, await GetAuctionNamesAsync(client, "/api/auctions?sort=priceLow", prefix));
+            Assert.Equal(new[]
+            {
+                $"{prefix}-ending-first",
+                $"{prefix}-most-bids",
+                $"{prefix}-ending-after-tie",
+                $"{prefix}-ending-tie"
+            }, await GetAuctionNamesAsync(client, "/api/auctions?sort=priceHigh", prefix));
+            Assert.Equal(new[]
+            {
+                $"{prefix}-ending-after-tie",
+                $"{prefix}-most-bids",
+                $"{prefix}-ending-tie",
+                $"{prefix}-ending-first"
+            }, await GetAuctionNamesAsync(client, "/api/auctions?sort=mostBids", prefix));
+
+            using var response = await client.GetAsync("/api/auctions?sort=unknown");
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         }
         finally
         {
@@ -153,7 +292,7 @@ public class AuctionEndpointsTests
 
         var settings = new MySqlConnectionStringBuilder(connectionString);
         if (settings.Server != "127.0.0.1" || settings.Port != 3307 || settings.Database != "simple_auctions")
-            throw new InvalidOperationException("E3 tests only run against 127.0.0.1:3307/simple_auctions.");
+            throw new InvalidOperationException("Tests only run against 127.0.0.1:3307/simple_auctions.");
 
         return settings.ConnectionString;
     }
@@ -168,7 +307,7 @@ public class AuctionEndpointsTests
         if (!await reader.ReadAsync()
             || reader.GetString(0) != "simple_auctions"
             || Convert.ToInt32(reader.GetValue(1)) != 3306)
-            throw new InvalidOperationException("The E3 test connection did not reach the local test database.");
+            throw new InvalidOperationException("The test connection did not reach the local test database.");
     }
 
     private static async Task<int> InsertUserAsync(MySqlConnection connection, string email)
@@ -177,7 +316,7 @@ public class AuctionEndpointsTests
         string passwordHash = new PasswordHasher<User>().HashPassword(user, TestPassword);
         await using var command = new MySqlCommand("""
             INSERT INTO users (email, first_name, last_name, password_hash)
-            VALUES (@email, 'E3', 'Test', @password);
+            VALUES (@email, 'Test', 'User', @password);
             """, connection);
         command.Parameters.AddWithValue("@email", email);
         command.Parameters.AddWithValue("@password", passwordHash);
@@ -203,12 +342,14 @@ public class AuctionEndpointsTests
         int categoryId,
         DateTime createdAt,
         DateTime startTime,
-        DateTime endTime)
+        DateTime endTime,
+        DateTime? cancelledAt = null,
+        decimal startPrice = 10000m)
     {
         string auctionName = $"{prefix}-{name}";
         await using var vehicleCommand = new MySqlCommand("""
             INSERT INTO vehicles (brand, model, description, year, vehicle_category_id)
-            VALUES (@brand, 'Test model', 'E3 test vehicle', 2020, @category);
+            VALUES (@brand, 'Test model', 'Test vehicle', 2020, @category);
             """, connection);
         vehicleCommand.Parameters.AddWithValue("@brand", auctionName);
         vehicleCommand.Parameters.AddWithValue("@category", categoryId);
@@ -217,15 +358,17 @@ public class AuctionEndpointsTests
 
         await using var auctionCommand = new MySqlCommand("""
             INSERT INTO auctions
-                (name, vehicle_id, start_time, end_time, start_price, seller_id, created_at)
+                (name, vehicle_id, start_time, end_time, start_price, seller_id, cancelled_at, created_at)
             VALUES
-                (@name, @vehicle, @start, @end, 10000, @seller, @created);
+                (@name, @vehicle, @start, @end, @price, @seller, @cancelled, @created);
             """, connection);
         auctionCommand.Parameters.AddWithValue("@name", auctionName);
         auctionCommand.Parameters.AddWithValue("@vehicle", vehicleId);
         auctionCommand.Parameters.AddWithValue("@start", startTime);
         auctionCommand.Parameters.AddWithValue("@end", endTime);
         auctionCommand.Parameters.AddWithValue("@seller", sellerId);
+        auctionCommand.Parameters.AddWithValue("@cancelled", (object?)cancelledAt ?? DBNull.Value);
+        auctionCommand.Parameters.AddWithValue("@price", startPrice);
         auctionCommand.Parameters.AddWithValue("@created", createdAt);
         await auctionCommand.ExecuteNonQueryAsync();
         return checked((int)auctionCommand.LastInsertedId);
@@ -290,6 +433,21 @@ public class AuctionEndpointsTests
         {
             BaseAddress = new Uri(address)
         };
+    }
+
+    private static async Task<List<string>> GetAuctionNamesAsync(
+        HttpClient client,
+        string requestUri,
+        string prefix)
+    {
+        using var response = await client.GetAsync(requestUri);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        List<Auction>? auctions = await response.Content.ReadFromJsonAsync<List<Auction>>();
+        return auctions?
+            .Where(auction => auction.Name.StartsWith(prefix, StringComparison.Ordinal))
+            .Select(auction => auction.Name)
+            .ToList()
+            ?? throw new InvalidOperationException("The API returned no auction list.");
     }
 
     private static async Task LoginAsync(HttpClient client, string email)
