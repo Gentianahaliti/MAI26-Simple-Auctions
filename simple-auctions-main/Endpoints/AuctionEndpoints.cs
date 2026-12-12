@@ -10,6 +10,18 @@ public static class AuctionEndpoints
     {
         var group = app.MapGroup("/api/auctions");
         group.MapGet("", async (AuctionRepository repository) => Results.Ok(await repository.GetAll()));
+        group.MapGet("/mine", async (HttpContext context, AuctionRepository repository) =>
+        {
+            int? sellerId = context.Session.GetInt32("UserId");
+            if (sellerId is null) return Results.Unauthorized();
+            return Results.Ok(await repository.GetBySeller(sellerId.Value));
+        });
+        group.MapGet("/my-bids", async (HttpContext context, AuctionRepository repository) =>
+        {
+            int? bidderId = context.Session.GetInt32("UserId");
+            if (bidderId is null) return Results.Unauthorized();
+            return Results.Ok(await repository.GetByBidder(bidderId.Value));
+        });
         group.MapGet("/{id:int}", async (int id, AuctionRepository auctions, BidRepository bids) =>
         {
             var auction = await auctions.GetById(id);
