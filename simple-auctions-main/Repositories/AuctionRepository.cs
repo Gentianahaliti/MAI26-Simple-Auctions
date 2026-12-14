@@ -89,6 +89,17 @@ public class AuctionRepository(IConfiguration configuration)
         return await reader.ReadAsync() ? ReadAuction(reader) : null;
     }
 
+    // F1: markerar auktionen som avbruten. Returnerar false om auktionen inte finns.
+    public async Task<bool> Cancel(int id)
+    {
+        await using var connection = new MySqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var command = new MySqlCommand(
+            "UPDATE auctions SET cancelled_at = UTC_TIMESTAMP(6) WHERE id = @id;", connection);
+        command.Parameters.AddWithValue("@id", id);
+        return await command.ExecuteNonQueryAsync() > 0;
+    }
+
     public async Task<Auction> Create(string name, DateTimeOffset endTime, int sellerId)
     {
         await using var connection = new MySqlConnection(connectionString);
