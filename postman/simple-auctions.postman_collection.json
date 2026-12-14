@@ -200,6 +200,27 @@
           }
         }
       ]
+    },
+    {
+      "name": "Cancelling an auction requires authentication",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/api/auctions/1/cancel"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"returns HTTP 401 when unauthenticated\", function () {",
+              "  pm.response.to.have.status(401);",
+              "});"
+            ]
+          }
+        }
+      ]
     }
   ]
 }

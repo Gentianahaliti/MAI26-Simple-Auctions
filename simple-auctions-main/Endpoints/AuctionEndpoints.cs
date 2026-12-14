@@ -41,7 +41,7 @@ public static class AuctionEndpoints
             if (auction is null) return Results.NotFound();
             var history = await bids.GetByAuction(id);
             bool ended = DateTimeOffset.UtcNow >= auction.EndTime;
-            var highest = history.FirstOrDefault();
+            var highest = BidRules.HighestBid(history);
             return Results.Ok(new
             {
                 auction.Id, auction.Name, auction.EndTime, auction.SellerId,
@@ -49,6 +49,23 @@ public static class AuctionEndpoints
                 winnerId = ended ? highest?.BuyerId : null,
                 bids = history
             });
+        });
+        // F1/F2: bara admin får avbryta en auktion (401 utloggad, 403 icke-admin, 404 okänd auktion,
+        // 409 om auktionen redan är avslutad eller avbruten).
+        group.MapPost("/{id:int}/cancel", async (int id, HttpContext context, UserRepository users,
+            AuctionRepository auctions) =>
+        {
+            int? userId = context.Session.GetInt32("UserId");
+            if (userId is null) return Results.Unauthorized();
+            var user = await users.GetById(userId.Value);
+            if (user is null) return Results.Unauthorized();
+            if (!user.IsAdmin) return Results.StatusCode(403);
+            return await auctions.Cancel(id, DateTimeOffset.UtcNow) switch
+            {
+                CancelResult.Cancelled => Results.NoContent(),
+                CancelResult.NotFound => Results.NotFound(),
+                _ => Results.Conflict(new { message = "Only auctions that are not already ended or cancelled can be cancelled." })
+            };
         });
         group.MapPost("", async (CreateAuctionDto data, HttpContext context, AuctionRepository repository) =>
         {
