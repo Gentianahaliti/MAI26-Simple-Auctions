@@ -74,6 +74,61 @@ public class AdminCancelAuctionIntegrationTests
         });
     }
 
+    // F2: bara auktioner som inte redan är avslutade eller avbrutna kan avbrytas.
+    [Fact]
+    public async Task Admin_CanCancelUpcomingAuction()
+    {
+        await RunAsync(async (client, connection, prefix, _) =>
+        {
+            int upcomingId = await InsertActiveAuctionAsync(connection, prefix, await GetSellerIdAsync(connection, prefix),
+                startHours: 2, endHours: 48);
+            await LoginAsync(client, $"{prefix}-admin@example.test");
+
+            using var response = await client.PostAsync($"/api/auctions/{upcomingId}/cancel", null);
+
+            Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+            Assert.True(await IsCancelledAsync(connection, upcomingId));
+        });
+    }
+
+    [Fact]
+    public async Task Admin_CannotCancelEndedAuction_Conflict()
+    {
+        await RunAsync(async (client, connection, prefix, _) =>
+        {
+            int endedId = await InsertActiveAuctionAsync(connection, prefix, await GetSellerIdAsync(connection, prefix),
+                startHours: -48, endHours: -1);
+            await LoginAsync(client, $"{prefix}-admin@example.test");
+
+            using var response = await client.PostAsync($"/api/auctions/{endedId}/cancel", null);
+
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+            Assert.False(await IsCancelledAsync(connection, endedId));
+        });
+    }
+
+    [Fact]
+    public async Task Admin_CannotCancelAlreadyCancelledAuction_Conflict()
+    {
+        await RunAsync(async (client, connection, prefix, _) =>
+        {
+            int cancelledId = await InsertActiveAuctionAsync(connection, prefix, await GetSellerIdAsync(connection, prefix),
+                cancelled: true);
+            await LoginAsync(client, $"{prefix}-admin@example.test");
+
+            using var response = await client.PostAsync($"/api/auctions/{cancelledId}/cancel", null);
+
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        });
+    }
+
+    private static async Task<int> GetSellerIdAsync(MySqlConnection connection, string prefix)
+    {
+        await using var command = new MySqlCommand("SELECT id FROM users WHERE email = @email;", connection);
+        command.Parameters.AddWithValue("@email", $"{prefix}-seller@example.test");
+        return Convert.ToInt32(await command.ExecuteScalarAsync());
+    }
+
     private static async Task RunAsync(Func<HttpClient, MySqlConnection, string, int, Task> test)
     {
         string connectionString = GetTestConnectionString();
@@ -129,7 +184,9 @@ public class AdminCancelAuctionIntegrationTests
         return checked((int)command.LastInsertedId);
     }
 
-    private static async Task<int> InsertActiveAuctionAsync(MySqlConnection connection, string prefix, int sellerId)
+    private static async Task<int> InsertActiveAuctionAsync(
+        MySqlConnection connection, string prefix, int sellerId,
+        double startHours = -1, double endHours = 5, bool cancelled = false)
     {
         await using var category = new MySqlCommand("SELECT id FROM vehicle_categories LIMIT 1;", connection);
         int categoryId = Convert.ToInt32(await category.ExecuteScalarAsync());
@@ -144,13 +201,14 @@ public class AdminCancelAuctionIntegrationTests
         int vehicleId = checked((int)vehicle.LastInsertedId);
 
         await using var auction = new MySqlCommand("""
-            INSERT INTO auctions (name, vehicle_id, start_time, end_time, start_price, seller_id)
-            VALUES (@name, @vehicle, @start, @end, 10000, @seller);
+            INSERT INTO auctions (name, vehicle_id, start_time, end_time, start_price, seller_id, cancelled_at)
+            VALUES (@name, @vehicle, @start, @end, 10000, @seller, @cancelled);
             """, connection);
-        auction.Parameters.AddWithValue("@name", $"{prefix}-active");
+        auction.Parameters.AddWithValue("@name", $"{prefix}-{Guid.NewGuid():N}");
         auction.Parameters.AddWithValue("@vehicle", vehicleId);
-        auction.Parameters.AddWithValue("@start", DateTime.UtcNow.AddHours(-1));
-        auction.Parameters.AddWithValue("@end", DateTime.UtcNow.AddHours(5));
+        auction.Parameters.AddWithValue("@start", DateTime.UtcNow.AddHours(startHours));
+        auction.Parameters.AddWithValue("@end", DateTime.UtcNow.AddHours(endHours));
+        auction.Parameters.AddWithValue("@cancelled", cancelled ? DateTime.UtcNow.AddMinutes(-30) : DBNull.Value);
         auction.Parameters.AddWithValue("@seller", sellerId);
         await auction.ExecuteNonQueryAsync();
         return checked((int)auction.LastInsertedId);
