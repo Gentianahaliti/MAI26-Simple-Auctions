@@ -8,14 +8,39 @@ public static class AuctionEndpoints
     public static void MapAuctionEndpoints(this WebApplication app)
     {
         var group = app.MapGroup("/api/auctions");
-        group.MapGet("", async (AuctionRepository repository) => Results.Ok(await repository.GetAll()));
+        group.MapGet("", async (string? status, string? sort, AuctionRepository repository) =>
+        {
+            try
+            {
+                return Results.Ok(await repository.GetAll(sort ?? "newest", status));
+            }
+            catch (ArgumentOutOfRangeException exception)
+            {
+                string message = exception.ParamName == "status"
+                    ? "Unknown status option."
+                    : "Unknown sort option.";
+                return Results.BadRequest(new { message });
+            }
+        });
+        group.MapGet("/mine", async (HttpContext context, AuctionRepository repository) =>
+        {
+            int? sellerId = context.Session.GetInt32("UserId");
+            if (sellerId is null) return Results.Unauthorized();
+            return Results.Ok(await repository.GetBySeller(sellerId.Value));
+        });
+        group.MapGet("/my-bids", async (HttpContext context, AuctionRepository repository) =>
+        {
+            int? bidderId = context.Session.GetInt32("UserId");
+            if (bidderId is null) return Results.Unauthorized();
+            return Results.Ok(await repository.GetByBidder(bidderId.Value));
+        });
         group.MapGet("/{id:int}", async (int id, AuctionRepository auctions, BidRepository bids) =>
         {
             var auction = await auctions.GetById(id);
             if (auction is null) return Results.NotFound();
             var history = await bids.GetByAuction(id);
             bool ended = DateTimeOffset.UtcNow >= auction.EndTime;
-            var highest = history.FirstOrDefault();
+            var highest = BidRules.HighestBid(history);
             return Results.Ok(new
             {
                 auction.Id,
@@ -28,20 +53,37 @@ public static class AuctionEndpoints
                 bids = history
             });
         });
+        // F1/F2: bara admin får avbryta en auktion (401 utloggad, 403 icke-admin, 404 okänd auktion,
+        // 409 om auktionen redan är avslutad eller avbruten).
+        group.MapPost("/{id:int}/cancel", async (int id, HttpContext context, UserRepository users,
+            AuctionRepository auctions) =>
+        {
+            int? userId = context.Session.GetInt32("UserId");
+            if (userId is null) return Results.Unauthorized();
+            var user = await users.GetById(userId.Value);
+            if (user is null) return Results.Unauthorized();
+            if (!user.IsAdmin) return Results.StatusCode(403);
+            return await auctions.Cancel(id, DateTimeOffset.UtcNow) switch
+            {
+                CancelResult.Cancelled => Results.NoContent(),
+                CancelResult.NotFound => Results.NotFound(),
+                _ => Results.Conflict(new { message = "Only auctions that are not already ended or cancelled can be cancelled." })
+            };
+        });
         group.MapPost("", async (CreateAuctionDto data, HttpContext context, AuctionRepository repository) =>
-{
-    int? sellerId = context.Session.GetInt32("UserId");
-    if (sellerId is null) return Results.Unauthorized();
-    if (string.IsNullOrWhiteSpace(data.Name) || data.Name.Trim().Length > 200
-        || data.EndTime <= DateTimeOffset.UtcNow || data.EndTime.Year < 1000)
-        return Results.BadRequest(new { message = "Name (1-200 characters) and a valid future EndTime are required." });
-
-    var timeError = AuctionRules.ValidateTimes(data.StartTime, data.EndTime);
-    if (timeError is not null)
-        return Results.BadRequest(new { message = timeError });
-
-    var auction = await repository.Create(data.Name.Trim(), data.StartTime!.Value, data.EndTime, sellerId.Value);
-    return Results.Created($"/api/auctions/{auction.Id}", auction);
-});
+        {
+            int? sellerId = context.Session.GetInt32("UserId");
+            if (sellerId is null) return Results.Unauthorized();
+            DateTimeOffset now = DateTimeOffset.UtcNow;
+            bool endTimeIsInFuture = AuctionRules.IsEndTimeInFuture(data.EndTime, now);
+            if (AuctionRules.ValidateName(data.Name) is not null
+                || !endTimeIsInFuture)
+                return Results.BadRequest(new { message = "Name (1–200 characters) and a future endTime are required." });
+            var timeError = AuctionRules.ValidateTimes(data.StartTime, data.EndTime);
+            if (timeError is not null)
+                return Results.BadRequest(new { message = timeError });
+            var auction = await repository.Create(data.Name.Trim(), data.StartTime!.Value, data.EndTime, sellerId.Value);
+            return Results.Created($"/api/auctions/{auction.Id}", auction);
+        });
     }
-}    
+}
