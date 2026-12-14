@@ -23,7 +23,7 @@ public static class UserEndpoints
             try
             {
                 user = await repository.Create(email, hash);
-                return Results.Created($"/api/users/{user.Id}", new UserResponseDto(user.Id, user.Email));
+                return Results.Created($"/api/users/{user.Id}", new UserResponseDto(user.Id, user.Email, user.IsAdmin));
             }
             catch (MySqlException ex) when (ex.Number == 1062)
             {
@@ -37,7 +37,7 @@ public static class UserEndpoints
             if (userId is null) return Results.Unauthorized();
             if (id != userId) return Results.StatusCode(403);
             var user = await repository.GetById(id);
-            return user is null ? Results.NotFound() : Results.Ok(new UserResponseDto(user.Id, user.Email));
+            return user is null ? Results.NotFound() : Results.Ok(new UserResponseDto(user.Id, user.Email, user.IsAdmin));
         });
     }
 }
