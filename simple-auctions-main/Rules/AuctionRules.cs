@@ -33,8 +33,26 @@ public static class AuctionRules
         else return false;
     }
 
-    // F2: en auktion kan bara avbrytas om den varken är avbruten eller avslutad.
+     // F2: en auktion kan bara avbrytas om den varken är avbruten eller avslutad.
     // Avslutad när nu >= sluttid. Ej påbörjade och pågående auktioner kan avbrytas.
     public static bool CanBeCancelled(DateTimeOffset endTime, DateTimeOffset? cancelledAt, DateTimeOffset now) =>
         cancelledAt is null && now < endTime;
+
+    // C1: Exakt en status: cancelled, upcoming, active eller ended
+    public static string GetStatus(
+        DateTimeOffset startTime,
+        DateTimeOffset endTime,
+        DateTimeOffset? cancelledAt,
+        DateTimeOffset now)
+    {
+        if (cancelledAt is not null)
+            return "cancelled";
+        if (now < startTime)
+            return "upcoming";
+        if (now < endTime)
+            return "active";
+        return "ended";
+    }
 }
+
+
