@@ -50,6 +50,17 @@ public static class AuctionEndpoints
                 bids = history
             });
         });
+        // F1: bara admin får avbryta en auktion (401 utloggad, 403 icke-admin, 404 okänd auktion).
+        group.MapPost("/{id:int}/cancel", async (int id, HttpContext context, UserRepository users,
+            AuctionRepository auctions) =>
+        {
+            int? userId = context.Session.GetInt32("UserId");
+            if (userId is null) return Results.Unauthorized();
+            var user = await users.GetById(userId.Value);
+            if (user is null) return Results.Unauthorized();
+            if (!user.IsAdmin) return Results.StatusCode(403);
+            return await auctions.Cancel(id) ? Results.NoContent() : Results.NotFound();
+        });
         group.MapPost("", async (CreateAuctionDto data, HttpContext context, AuctionRepository repository) =>
         {
             int? sellerId = context.Session.GetInt32("UserId");
