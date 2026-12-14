@@ -39,8 +39,8 @@ USE simple_auctions;
 CREATE TABLE IF NOT EXISTS users (
     id            INT AUTO_INCREMENT PRIMARY KEY,
     email         VARCHAR(254)  NOT NULL,
-    first_name    VARCHAR(100)  NOT NULL,
-    last_name     VARCHAR(100)  NOT NULL,
+    first_name    VARCHAR(100)  NULL,
+    last_name     VARCHAR(100)  NULL,
     password_hash VARCHAR(255)  NOT NULL,
     is_admin      TINYINT(1)    NOT NULL DEFAULT 0,
     created_at    DATETIME(6)   NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
