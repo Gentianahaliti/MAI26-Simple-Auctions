@@ -151,5 +151,5 @@ public class AuctionRepository(IConfiguration configuration)
     reader.IsDBNull(reader.GetOrdinal("cancelled_at"))
         ? null
         : new DateTimeOffset(DateTime.SpecifyKind(reader.GetDateTime("cancelled_at"), DateTimeKind.Utc)));
-
-public enum CancelResult { Cancelled, NotFound, NotCancellable }}
+}
+public enum CancelResult { Cancelled, NotFound, NotCancellable }
