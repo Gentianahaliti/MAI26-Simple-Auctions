@@ -14,15 +14,22 @@ public static class UserEndpoints
         app.MapPost("/api/users", async (CreateUserDto data, UserRepository repository,
             IPasswordHasher<User> hasher) =>
         {
-            string email = data.Email?.Trim().ToLowerInvariant() ?? "";
-            if (email.Length > 254 || !MailAddress.TryCreate(email, out var address) || address.Address != email
-                || string.IsNullOrWhiteSpace(data.Password) || data.Password.Length > 128)
-                return Results.BadRequest(new { message = "A valid email and password (1–128 characters) are required." });
-            var user = new User(0, email, "");
-            string hash = hasher.HashPassword(user, data.Password);
-            try
-            {
-                user = await repository.Create(email, hash);
+           string firstName = data.FirstName?.Trim() ?? "";
+string lastName = data.LastName?.Trim() ?? "";
+string email = data.Email?.Trim().ToLowerInvariant() ?? "";
+
+if (string.IsNullOrWhiteSpace(firstName) || firstName.Length > 100
+    || string.IsNullOrWhiteSpace(lastName) || lastName.Length > 100
+    || email.Length > 254 || !MailAddress.TryCreate(email, out var address) || address.Address != email
+    || string.IsNullOrWhiteSpace(data.Password) || data.Password.Length > 128)
+    return Results.BadRequest(new { message = "Valid first name, last name, email and password are required." });
+
+var user = new User(0, email, "");
+string hash = hasher.HashPassword(user, data.Password);
+
+try
+{
+    user = await repository.Create(firstName, lastName, email, hash);
                 return Results.Created($"/api/users/{user.Id}", new UserResponseDto(user.Id, user.Email));
             }
             catch (MySqlException ex) when (ex.Number == 1062)

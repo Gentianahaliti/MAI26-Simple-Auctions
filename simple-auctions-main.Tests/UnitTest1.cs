@@ -19,17 +19,17 @@ public class AuctionEndpointsTests
 {
     private const string TestPassword = "E3-Test-Password-123!";
 
-    [Fact]
-    public async Task GetMyAuctionsRequiresAuthentication()
-    {
-        string connectionString = GetTestConnectionString();
+   [Fact]
+public async Task GetMyAuctionsRequiresAuthentication()
+{
+    string connectionString = GetTestConnectionString();
 
-        await using var app = await StartApiAsync(connectionString);
-        using var client = CreateClient(app);
-        using var response = await client.GetAsync("/api/auctions/mine");
+    await using var app = await StartApiAsync(connectionString);
+    using var client = CreateClient(app);
+    using var response = await client.GetAsync("/api/auctions/mine");
 
-        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-    }
+    Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+}
 
     [Fact]
     public async Task GetAllReturnsActiveAuctionsNewestFirst()
@@ -341,6 +341,220 @@ public class AuctionEndpointsTests
             await DeleteTestDataAsync(connection, prefix);
         }
     }
+
+    [Fact]
+    public async Task RegisterStoresHashedPasswordAndOmitsItFromResponse()
+    {
+        string connectionString = GetTestConnectionString();
+        await VerifyTestDatabaseAsync(connectionString);
+
+        string prefix = $"rule4-{Guid.NewGuid():N}";
+        string email = $"{prefix}@example.test";
+        const string password = "Rule4-Test-Password-123!";
+        await using var connection = new MySqlConnection(connectionString);
+        await connection.OpenAsync();
+
+        try
+        {
+            await using var app = await StartApiAsync(connectionString);
+            using var client = CreateClient(app);
+        using var response = await client.PostAsJsonAsync("/api/users", new
+{
+    firstName = "Test",
+    lastName = "User",
+    email,
+    password
+});
+string responseBody = await response.Content.ReadAsStringAsync();
+Console.WriteLine($"Registration response: {responseBody}");
+
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            var userResponse = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+            Assert.Equal(email, userResponse.GetProperty("email").GetString());
+            Assert.False(userResponse.TryGetProperty("password", out _));
+            Assert.False(userResponse.TryGetProperty("passwordHash", out _));
+            Assert.False(userResponse.TryGetProperty("password_hash", out _));
+
+            int userId = userResponse.GetProperty("id").GetInt32();
+            await using var command = new MySqlCommand(
+                "SELECT password_hash FROM users WHERE id = @id;", connection);
+            command.Parameters.AddWithValue("@id", userId);
+            string passwordHash = (string?)await command.ExecuteScalarAsync()
+                ?? throw new InvalidOperationException("The registered user's password hash was not stored.");
+            Assert.NotEqual(password, passwordHash);
+            Assert.Equal(PasswordVerificationResult.Success,
+                new PasswordHasher<User>().VerifyHashedPassword(
+                    new User(userId, email, passwordHash), passwordHash, password));
+        }
+        finally
+        {
+            await DeleteTestDataAsync(connection, prefix);
+        }
+    }
+
+    [Fact]
+    public async Task LoginSetsSessionCookieAndReturnsCurrentUser()
+    {
+        string connectionString = GetTestConnectionString();
+        await VerifyTestDatabaseAsync(connectionString);
+
+        string prefix = $"rule78-{Guid.NewGuid():N}";
+        string email = $"{prefix}-user@example.test";
+        await using var connection = new MySqlConnection(connectionString);
+        await connection.OpenAsync();
+
+        try
+        {
+            int userId = await InsertUserAsync(connection, email);
+            await using var app = await StartApiAsync(connectionString);
+            using var client = CreateClient(app);
+
+            var sessionOptions = app.Services
+                .GetRequiredService<Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.Builder.SessionOptions>>()
+                .Value;
+            Assert.Equal(TimeSpan.FromMinutes(30), sessionOptions.IdleTimeout);
+
+            using var anonymousResponse = await client.GetAsync("/api/auth/login");
+            Assert.Equal(HttpStatusCode.Unauthorized, anonymousResponse.StatusCode);
+
+            using var loginResponse = await client.PostAsJsonAsync("/api/auth/login", new
+            {
+                email,
+                password = TestPassword
+            });
+            Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+            string sessionCookie = Assert.Single(loginResponse.Headers.GetValues("Set-Cookie")
+                .Where(cookie => cookie.StartsWith("SimpleAuctions.Session=", StringComparison.Ordinal)));
+            Assert.Contains("httponly", sessionCookie.ToLowerInvariant());
+            Assert.Contains("samesite=strict", sessionCookie.ToLowerInvariant());
+
+            using var currentUserResponse = await client.GetAsync("/api/auth/login");
+            Assert.Equal(HttpStatusCode.OK, currentUserResponse.StatusCode);
+            var currentUser = await currentUserResponse.Content
+                .ReadFromJsonAsync<System.Text.Json.JsonElement>();
+            Assert.True(currentUser.GetProperty("authenticated").GetBoolean());
+            Assert.Equal(userId, currentUser.GetProperty("user").GetProperty("id").GetInt32());
+            Assert.Equal(email, currentUser.GetProperty("user").GetProperty("email").GetString());
+            Assert.False(currentUser.GetProperty("user").TryGetProperty("passwordHash", out _));
+        }
+        finally
+        {
+            await DeleteTestDataAsync(connection, prefix);
+        }
+    }
+
+    [Fact]
+    public async Task CreateBidRequiresAuthenticationAndValidatesAuctionAndPrecision()
+    {
+        string connectionString = GetTestConnectionString();
+        await VerifyTestDatabaseAsync(connectionString);
+
+        string prefix = $"rule20-{Guid.NewGuid():N}";
+        string email = $"{prefix}-user@example.test";
+        await using var connection = new MySqlConnection(connectionString);
+        await connection.OpenAsync();
+
+        try
+        {
+            int userId = await InsertUserAsync(connection, email);
+            int categoryId = await GetCarCategoryIdAsync(connection);
+            DateTime now = DateTime.UtcNow;
+            int auctionId = await InsertAuctionAsync(connection, prefix, "active",
+                userId, categoryId, now, now.AddDays(-1), now.AddDays(1));
+
+            await using var app = await StartApiAsync(connectionString);
+            using var anonymousClient = CreateClient(app);
+            using var anonymousResponse = await anonymousClient.PostAsJsonAsync(
+                $"/api/auctions/{auctionId}/bids", new { amount = 10.55m });
+            Assert.Equal(HttpStatusCode.Unauthorized, anonymousResponse.StatusCode);
+
+            using var authenticatedClient = CreateClient(app);
+            await LoginAsync(authenticatedClient, email);
+
+            using var missingAuctionResponse = await authenticatedClient.PostAsJsonAsync(
+                $"/api/auctions/{int.MaxValue}/bids", new { amount = 10m });
+            Assert.Equal(HttpStatusCode.NotFound, missingAuctionResponse.StatusCode);
+
+            foreach (decimal amount in new[] { 10m, 10.5m, 10.55m })
+            {
+                using var validBidResponse = await authenticatedClient.PostAsJsonAsync(
+                    $"/api/auctions/{auctionId}/bids", new { amount });
+                Assert.Equal(HttpStatusCode.Created, validBidResponse.StatusCode);
+            }
+
+            using var invalidBidResponse = await authenticatedClient.PostAsJsonAsync(
+                $"/api/auctions/{auctionId}/bids", new { amount = 10.555m });
+            Assert.Equal(HttpStatusCode.BadRequest, invalidBidResponse.StatusCode);
+        }
+        finally
+        {
+            await DeleteTestDataAsync(connection, prefix);
+        }
+    }
+
+    [Fact]
+    public async Task GetAuctionDetailsShowsWhetherAuctionHasEnded()
+    {
+        string connectionString = GetTestConnectionString();
+        await VerifyTestDatabaseAsync(connectionString);
+
+        string prefix = $"rule16-{Guid.NewGuid():N}";
+        await using var connection = new MySqlConnection(connectionString);
+        await connection.OpenAsync();
+
+        try
+        {
+            int sellerId = await InsertUserAsync(connection, $"{prefix}-seller@example.test");
+            int firstBidderId = await InsertUserAsync(connection, $"{prefix}-first-bidder@example.test");
+            int secondBidderId = await InsertUserAsync(connection, $"{prefix}-second-bidder@example.test");
+            int thirdBidderId = await InsertUserAsync(connection, $"{prefix}-third-bidder@example.test");
+            int categoryId = await GetCarCategoryIdAsync(connection);
+            DateTime now = DateTime.UtcNow;
+
+            int endedAuctionId = await InsertAuctionAsync(connection, prefix, "ended",
+                sellerId, categoryId, now, now.AddDays(-2), now.AddDays(-1));
+            int activeAuctionId = await InsertAuctionAsync(connection, prefix, "active",
+                sellerId, categoryId, now, now.AddDays(-1), now.AddDays(1));
+            int endedWithoutBidsId = await InsertAuctionAsync(connection, prefix, "ended-without-bids",
+                sellerId, categoryId, now, now.AddDays(-2), now.AddDays(-1));
+            await InsertBidAsync(connection, firstBidderId, endedAuctionId, 15000m);
+            await InsertBidAsync(connection, secondBidderId, endedAuctionId, 15000m);
+            await InsertBidAsync(connection, thirdBidderId, endedAuctionId, 12000m);
+            await InsertBidAsync(connection, thirdBidderId, activeAuctionId, 11000m);
+
+            await using var app = await StartApiAsync(connectionString);
+            using var client = CreateClient(app);
+
+            using var endedResponse = await client.GetAsync($"/api/auctions/{endedAuctionId}");
+            Assert.Equal(HttpStatusCode.OK, endedResponse.StatusCode);
+            var endedDetails = await endedResponse.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+            Assert.True(endedDetails.GetProperty("ended").GetBoolean());
+            Assert.Equal(15000m, endedDetails.GetProperty("currentPrice").GetDecimal());
+            Assert.Equal(firstBidderId, endedDetails.GetProperty("winnerId").GetInt32());
+
+            using var activeResponse = await client.GetAsync($"/api/auctions/{activeAuctionId}");
+            Assert.Equal(HttpStatusCode.OK, activeResponse.StatusCode);
+            var activeDetails = await activeResponse.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+            Assert.False(activeDetails.GetProperty("ended").GetBoolean());
+            Assert.Equal(11000m, activeDetails.GetProperty("currentPrice").GetDecimal());
+            Assert.Equal(System.Text.Json.JsonValueKind.Null,
+                activeDetails.GetProperty("winnerId").ValueKind);
+
+            using var endedWithoutBidsResponse = await client.GetAsync($"/api/auctions/{endedWithoutBidsId}");
+            Assert.Equal(HttpStatusCode.OK, endedWithoutBidsResponse.StatusCode);
+            var endedWithoutBidsDetails = await endedWithoutBidsResponse.Content
+                .ReadFromJsonAsync<System.Text.Json.JsonElement>();
+            Assert.Equal(System.Text.Json.JsonValueKind.Null,
+                endedWithoutBidsDetails.GetProperty("currentPrice").ValueKind);
+            Assert.Equal(System.Text.Json.JsonValueKind.Null,
+                endedWithoutBidsDetails.GetProperty("winnerId").ValueKind);
+        }
+        finally
+        {
+            await DeleteTestDataAsync(connection, prefix);
+        }
+    }
+
     private static string GetTestConnectionString()
     {
         string? connectionString = Environment.GetEnvironmentVariable("E1_TEST_CONNECTION_STRING");
@@ -470,13 +684,16 @@ public class AuctionEndpointsTests
             options.Cookie.IsEssential = true;
             options.Cookie.SameSite = SameSiteMode.Strict;
             options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+            options.IdleTimeout = TimeSpan.FromMinutes(30);
         });
         builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 
         var app = builder.Build();
         app.UseSession();
+        app.MapUserEndpoints();
         app.MapAuthEndpoints();
         app.MapAuctionEndpoints();
+        app.MapBidEndpoints();
         await app.StartAsync();
         return app;
     }
