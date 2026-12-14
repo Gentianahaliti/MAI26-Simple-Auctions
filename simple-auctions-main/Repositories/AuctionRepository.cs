@@ -1,5 +1,6 @@
 using MySqlConnector;
 using SimpleAuctions.Models;
+using SimpleAuctions.Rules;
 
 namespace SimpleAuctions.Repositories;
 
@@ -89,15 +90,39 @@ public class AuctionRepository(IConfiguration configuration)
         return await reader.ReadAsync() ? ReadAuction(reader) : null;
     }
 
-    // F1: markerar auktionen som avbruten. Returnerar false om auktionen inte finns.
-    public async Task<bool> Cancel(int id)
+    // F1/F2: markerar auktionen som avbruten om den får avbrytas (se AuctionRules.CanBeCancelled).
+    // Läsning och uppdatering sker i en transaktion med radlås så att två samtidiga avbrott inte krockar.
+    public async Task<CancelResult> Cancel(int id, DateTimeOffset now)
     {
         await using var connection = new MySqlConnection(connectionString);
         await connection.OpenAsync();
-        await using var command = new MySqlCommand(
-            "UPDATE auctions SET cancelled_at = UTC_TIMESTAMP(6) WHERE id = @id;", connection);
-        command.Parameters.AddWithValue("@id", id);
-        return await command.ExecuteNonQueryAsync() > 0;
+        await using var transaction = await connection.BeginTransactionAsync();
+
+        DateTimeOffset endTime;
+        DateTimeOffset? cancelledAt;
+        await using (var select = new MySqlCommand(
+            "SELECT end_time, cancelled_at FROM auctions WHERE id = @id FOR UPDATE;", connection, transaction))
+        {
+            select.Parameters.AddWithValue("@id", id);
+            await using var reader = await select.ExecuteReaderAsync();
+            if (!await reader.ReadAsync()) return CancelResult.NotFound;
+            endTime = new DateTimeOffset(DateTime.SpecifyKind(reader.GetDateTime("end_time"), DateTimeKind.Utc));
+            cancelledAt = reader.IsDBNull(reader.GetOrdinal("cancelled_at")) ? null
+                : new DateTimeOffset(DateTime.SpecifyKind(reader.GetDateTime("cancelled_at"), DateTimeKind.Utc));
+        }
+
+        if (!AuctionRules.CanBeCancelled(endTime, cancelledAt, now))
+            return CancelResult.NotCancellable;
+
+        await using (var update = new MySqlCommand(
+            "UPDATE auctions SET cancelled_at = @now WHERE id = @id;", connection, transaction))
+        {
+            update.Parameters.AddWithValue("@id", id);
+            update.Parameters.AddWithValue("@now", now.UtcDateTime);
+            await update.ExecuteNonQueryAsync();
+        }
+        await transaction.CommitAsync();
+        return CancelResult.Cancelled;
     }
 
     public async Task<Auction> Create(string name, DateTimeOffset endTime, int sellerId)
@@ -119,3 +144,5 @@ public class AuctionRepository(IConfiguration configuration)
         new DateTimeOffset(DateTime.SpecifyKind(reader.GetDateTime("end_time"), DateTimeKind.Utc)),
         reader.GetInt32("seller_id"));
 }
+
+public enum CancelResult { Cancelled, NotFound, NotCancellable }
