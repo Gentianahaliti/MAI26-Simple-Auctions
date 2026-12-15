@@ -39,4 +39,22 @@ public class BidFirstBidRuleTests
         Assert.Null(error);
     }
 
+    // ---------- Invalid first bids ----------
+
+    [Theory]
+    [InlineData("10000", "9999.99")]  // start price - 0,01 (just below the boundary)
+    [InlineData("10000", "5000")]     // much less than the start price
+    [InlineData("10000", "0")]        // zero
+    public void FirstBid_LessThanStartPrice_IsInvalid(string startPriceText, string amountText)
+    {
+        // Arrange
+        decimal startPrice = decimal.Parse(startPriceText, CultureInfo.InvariantCulture);
+        decimal amount = decimal.Parse(amountText, CultureInfo.InvariantCulture);
+
+        // Act
+        string? error = BidRules.ValidateFirstBid(amount, startPrice);
+
+        // Assert: an error message means that the bid is invalid
+        Assert.NotNull(error);
+    }
 }
