@@ -11,6 +11,26 @@ public static class BidRules
         return null;
     }
 
+    // Rule D2: Bids can only be placed on active auctions (start_time <= now < end_time and not cancelled).
+    // Returns null when the auction is active, otherwise an error message.
+    public static string? ValidateAuctionIsActive(
+        DateTimeOffset startTime,
+        DateTimeOffset endTime,
+        DateTimeOffset? cancelledAt,
+        DateTimeOffset now)
+    {
+        string status = AuctionRules.GetStatus(startTime, endTime, cancelledAt, now);
+
+        return status switch
+        {
+            "active" => null,
+            "cancelled" => "Cannot place a bid on a cancelled auction.",
+            "upcoming" => "Cannot place a bid before the auction has started.",
+            "ended" => "Cannot place a bid on an auction that has already ended.",
+            _ => "Auction is not active."
+        };
+    }
+
     // Rule D4: The first bid must be at least the start price.
     // Only used when the auction has no bids yet. Later bids are handled by rule D5.
     // Returns null when the bid is valid, otherwise an error message.
