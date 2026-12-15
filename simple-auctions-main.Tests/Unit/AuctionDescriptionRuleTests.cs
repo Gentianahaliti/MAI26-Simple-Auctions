@@ -35,4 +35,17 @@ public class AuctionDescriptionRuleTests
         // Assert: no error message means that the description is valid
         Assert.Null(error);
     }
+    
+    [Fact]
+    public void Description_Missing_IsInvalid()
+    {
+        // Arrange: null means that the description was not sent at all
+        string? description = null;
+
+        // Act
+        string? error = AuctionRules.ValidateDescription(description);
+
+        // Assert: an error message means that the description is invalid
+        Assert.NotNull(error);
+    }
 }

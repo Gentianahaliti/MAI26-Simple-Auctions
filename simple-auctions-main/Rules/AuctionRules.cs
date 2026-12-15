@@ -57,6 +57,10 @@ public static class AuctionRules
     // Returns null when the description is valid, otherwise an error message.
     public static string? ValidateDescription(string? description)
     {
+        // The description is missing (null), empty ("") or only spaces ("   ")
+        if (string.IsNullOrWhiteSpace(description))
+            return "Description is required.";
+
         return null;
     }
     
