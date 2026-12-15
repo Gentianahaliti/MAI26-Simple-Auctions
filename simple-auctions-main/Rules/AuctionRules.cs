@@ -72,6 +72,9 @@ public static class AuctionRules
         return null;
     }
 
+    // Rule B5: the max length of the model. Same as the column vehicles.model, VARCHAR(100).
+    public const int ModelMaxLength = 100;
+
     // Rule B5: Model is required, and at most 100 characters after trim.
     // Returns null when the model is valid, otherwise an error message.
     public static string? ValidateModel(string? model)
@@ -79,6 +82,11 @@ public static class AuctionRules
         // The model is missing (null), empty ("") or only spaces ("   ")
         if (string.IsNullOrWhiteSpace(model))
             return "Model is required.";
+
+        // Trim removes spaces before and after, so they are not counted
+        string trimmedModel = model.Trim();
+        if (trimmedModel.Length > ModelMaxLength)
+            return $"Model must be at most {ModelMaxLength} characters.";
             
         return null;
     }

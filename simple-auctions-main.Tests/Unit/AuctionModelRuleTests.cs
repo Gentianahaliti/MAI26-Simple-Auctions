@@ -36,6 +36,20 @@ public class AuctionModelRuleTests
         // Assert: no error message means that the model is valid
         Assert.Null(error);
     }
+    
+    [Fact]
+    public void Model_MaxLengthWithSpacesAround_IsValid()
+    {
+        // Arrange: 100 characters, plus spaces before and after.
+        // The spaces are removed by Trim, so the length that counts is 100.
+        string model = "  " + new string('a', 100) + "  ";
+
+        // Act
+        string? error = AuctionRules.ValidateModel(model);
+
+        // Assert
+        Assert.Null(error);
+    }
 
     // ---------- Missing or empty model ----------
 
@@ -57,6 +71,21 @@ public class AuctionModelRuleTests
     [InlineData("   ")]  // only spaces, empty after Trim
     public void Model_Empty_IsInvalid(string model)
     {
+        // Act
+        string? error = AuctionRules.ValidateModel(model);
+
+        // Assert
+        Assert.NotNull(error);
+    }
+
+    // ---------- Too long model ----------
+
+    [Fact]
+    public void Model_MaxLengthPlusOne_IsInvalid()
+    {
+        // Arrange: 101 characters, one more than allowed
+        string model = new string('a', 101);
+
         // Act
         string? error = AuctionRules.ValidateModel(model);
 
