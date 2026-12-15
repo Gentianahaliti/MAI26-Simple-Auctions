@@ -44,7 +44,12 @@ public static class AuctionRules
         // The start price is 0 or less
         if (startPrice.Value <= 0)
             return "Start price must be greater than 0.";
-            
+
+        // Rounding to two decimals changes the value, so it has more than two decimals
+        decimal roundedPrice = decimal.Round(startPrice.Value, 2);
+        if (roundedPrice != startPrice.Value)
+            return "Start price must have at most two decimals.";
+
         return null;
     }
     // F2: en auktion kan bara avbrytas om den varken är avbruten eller avslutad.

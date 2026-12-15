@@ -71,4 +71,21 @@ public class AuctionStartPriceRuleTests
         // Assert: there should be an error message
         Assert.NotNull(error);
     }
+
+    // ---------- Start price with too many decimals ----------
+
+    [Theory]
+    [InlineData("10.555")] // three decimals
+    [InlineData("0.001")]  // three decimals, and smaller than 0.01
+    public void StartPrice_MoreThanTwoDecimals_IsInvalid(string text)
+    {
+        // Arrange: convert the text to a decimal
+        decimal startPrice = decimal.Parse(text, CultureInfo.InvariantCulture);
+
+        // Act: ask the rule if the start price is valid
+        string? error = AuctionRules.ValidateStartPrice(startPrice);
+
+        // Assert: there should be an error message
+        Assert.NotNull(error);
+    }
 }
