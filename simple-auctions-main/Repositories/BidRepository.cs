@@ -31,17 +31,39 @@ public class BidRepository(IConfiguration configuration)
     {
         await using var connection = new MySqlConnection(connectionString);
         await connection.OpenAsync();
+        // Rule D4: read the auction's start price. It also tells if the auction exists.
+        decimal startPrice;
         await using (var command = new MySqlCommand(
-            "SELECT id FROM auctions WHERE id = @id;", connection))
+            "SELECT start_price FROM auctions WHERE id = @id;", connection))
         {
             command.Parameters.AddWithValue("@id", auctionId);
-            if (await command.ExecuteScalarAsync() is null)
+            object? result = await command.ExecuteScalarAsync();
+            if (result is null)
                 return (null, "Auction not found.", false);
+            startPrice = Convert.ToDecimal(result);
         }
 
         string? error = BidRules.Validate(amount);
         if (error is not null)
             return (null, error, true);
+            
+        // Rule D4: count the bids that the auction already has
+        int numberOfBids;
+        await using (var countCommand = new MySqlCommand(
+            "SELECT COUNT(*) FROM bids WHERE auction_id = @id;", connection))
+        {
+            countCommand.Parameters.AddWithValue("@id", auctionId);
+            object? countResult = await countCommand.ExecuteScalarAsync();
+            numberOfBids = Convert.ToInt32(countResult);
+        }
+
+        // Rule D4: if this is the first bid, it must be at least the start price
+        if (numberOfBids == 0)
+        {
+            string? firstBidError = BidRules.ValidateFirstBid(amount, startPrice);
+            if (firstBidError is not null)
+                return (null, firstBidError, true);
+        }
 
         var now = DateTimeOffset.UtcNow;
         await using var insert = new MySqlCommand("""
