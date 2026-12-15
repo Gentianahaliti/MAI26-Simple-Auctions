@@ -11,8 +11,20 @@ public static class BidRules
         return null;
     }
 
-    // Rad 19: högsta budet vinner. Vid lika belopp vinner det tidigaste budet (lägst id).
-    // Sorteringen görs här så att regeln inte beror på ordningen i databasfrågan.
+    // Rule D4: The first bid must be at least the start price.
+    // Only used when the auction has no bids yet. Later bids are handled by rule D5.
+    // Returns null when the bid is valid, otherwise an error message.
+    public static string? ValidateFirstBid(decimal amount, decimal startPrice)
+    {
+        // A bid that is exactly the start price is allowed, so only "less than" is an error
+        if (amount < startPrice)
+            return $"The first bid must be at least the start price ({startPrice}).";
+
+        return null;
+    }
+
+    // Rad 19: highest bid wins. Draw - the earliest bid wins (lowest id) 
+    // Sorting is done here, so that the rule will not depend on the order of the query
     public static Bid? HighestBid(IEnumerable<Bid> bids) =>
         bids.OrderByDescending(bid => bid.Amount).ThenBy(bid => bid.Id).FirstOrDefault();
 }
