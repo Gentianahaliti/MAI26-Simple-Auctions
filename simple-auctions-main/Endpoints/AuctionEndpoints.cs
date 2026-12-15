@@ -94,6 +94,11 @@ public static class AuctionEndpoints
             if (startPriceError is not null)
                 return Results.BadRequest(new { message = startPriceError });
 
+            // Rule B1: description is required, at most 2000 characters after trim
+            string? descriptionError = AuctionRules.ValidateDescription(data.Description);
+            if (descriptionError is not null)
+                return Results.BadRequest(new { message = descriptionError });
+
             var auction = await repository.Create(
                 data.Name.Trim(), data.StartTime!.Value, data.EndTime, data.StartPrice!.Value, sellerId.Value);
             return Results.Created($"/api/auctions/{auction.Id}", auction);

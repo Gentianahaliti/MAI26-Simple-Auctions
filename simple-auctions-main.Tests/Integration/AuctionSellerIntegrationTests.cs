@@ -58,7 +58,14 @@ public class AuctionSellerIntegrationTests
             await LoginAsync(client, annaEmail);
 
             // The start price is valid (rule B2), so that only the seller is tested
-            var newAuction = new { name = auctionName, startTime = "2029-12-01T12:00:00Z", endTime = "2030-01-01T12:00:00Z", startPrice = 10000m };
+            var newAuction = new
+            {
+                name = auctionName,
+                startTime = "2029-12-01T12:00:00Z",
+                endTime = "2030-01-01T12:00:00Z",
+                startPrice = 10000m,
+                description = "Test vehicle"
+            };
 
             // Act: Anna creates an auction through the API
             using HttpResponseMessage response = await client.PostAsJsonAsync("/api/auctions", newAuction);
@@ -106,7 +113,16 @@ public class AuctionSellerIntegrationTests
 
             // Anna tries to create the auction in Björn's name by sending his id
             // The start price is valid (rule B2), so that only the seller is tested
-            var newAuction = new { name = auctionName, startTime = "2029-12-01T12:00:00Z", endTime = "2030-01-01T12:00:00Z", startPrice = 10000m, sellerId = bjornId };
+            var newAuction = new
+            {
+                name = auctionName,
+                startTime = "2029-12-01T12:00:00Z",
+                endTime = "2030-01-01T12:00:00Z",
+                startPrice = 10000m,
+                description = "Test vehicle",
+                sellerId = bjornId
+
+            };
 
             // Act: Anna creates the auction through the API
             using HttpResponseMessage response = await client.PostAsJsonAsync("/api/auctions", newAuction);

@@ -53,6 +53,25 @@ public static class AuctionRules
         return null;
     }
 
+    // Rule B1: the max length of the description. Same as the column vehicles.description, VARCHAR(2000).
+    public const int DescriptionMaxLength = 2000;
+
+    // Rule B1: Description is required, and at most 2000 characters after trim.
+    // Returns null when the description is valid, otherwise an error message.
+    public static string? ValidateDescription(string? description)
+    {
+        // The description is missing (null), empty ("") or only spaces ("   ")
+        if (string.IsNullOrWhiteSpace(description))
+            return "Description is required.";
+
+        // Trim removes spaces before and after, so they are not counted
+        string trimmedDescription = description.Trim();
+        if (trimmedDescription.Length > DescriptionMaxLength)
+            return $"Description must be at most {DescriptionMaxLength} characters.";
+
+        return null;
+    }
+    
     // F2: en auktion kan bara avbrytas om den varken är avbruten eller avslutad.
     // Avslutad när nu >= sluttid. Ej påbörjade och pågående auktioner kan avbrytas.
     public static bool CanBeCancelled(DateTimeOffset endTime, DateTimeOffset? cancelledAt, DateTimeOffset now) =>

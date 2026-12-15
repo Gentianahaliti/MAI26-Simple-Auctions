@@ -64,7 +64,8 @@ public class AuctionEndTimeIntegrationTests
                 name = auctionName,
                 startTime = "2029-12-01T14:00:00+02:00",
                 endTime = "2030-01-01T14:00:00+02:00",
-                startPrice = 10000m
+                startPrice = 10000m,
+                description = "Test vehicle"
             };
 
             // Act: create the auction through the API
@@ -128,7 +129,14 @@ public class AuctionEndTimeIntegrationTests
             DateTimeOffset oneHourAgo = DateTimeOffset.UtcNow.AddHours(-1);
             DateTimeOffset oneMinuteAgo = DateTimeOffset.UtcNow.AddMinutes(-1);
             // The start price is valid (rule B2), so that only the end time is tested
-            var newAuction = new { name = auctionName, startTime = oneHourAgo, endTime = oneMinuteAgo, startPrice = 10000m };
+            var newAuction = new
+            {
+                name = auctionName,
+                startTime = oneHourAgo,
+                endTime = oneMinuteAgo,
+                startPrice = 10000m,
+                description = "Test vehicle"
+            };
 
             // Act: try to create the auction through the API
             using HttpResponseMessage response = await client.PostAsJsonAsync("/api/auctions", newAuction);
