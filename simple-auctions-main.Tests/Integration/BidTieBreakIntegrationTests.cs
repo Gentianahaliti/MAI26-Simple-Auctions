@@ -57,22 +57,33 @@ public class BidTieBreakIntegrationTests
         }
     }
 
-    private static string GetTestConnectionString()
+   private static string GetTestConnectionString()
 {
     string? connectionString = Environment.GetEnvironmentVariable("E1_TEST_CONNECTION_STRING");
     if (string.IsNullOrWhiteSpace(connectionString))
-        throw new InvalidOperationException("Set E1_TEST_CONNECTION_STRING to a test database.");
+        throw new InvalidOperationException("Set E1_TEST_CONNECTION_STRING to the test database.");
 
     var settings = new MySqlConnectionStringBuilder(connectionString);
-    bool isLocalTestDatabase = settings.Server == "127.0.0.1"
-        && settings.Port == 3307
-        && settings.Database == "simple_auctions";
-    bool remoteTestDatabaseAllowed =
-        Environment.GetEnvironmentVariable("E1_ALLOW_REMOTE_TEST_DATABASE") == "true"
-        && settings.Database == "user04";
-    if (!isLocalTestDatabase && !remoteTestDatabaseAllowed)
+
+    bool isLocalTestDatabase =
+        settings.Server == "127.0.0.1" &&
+        settings.Port == 3307 &&
+        settings.Database == "simple_auctions";
+
+    bool remoteDatabaseOptedIn = string.Equals(
+        Environment.GetEnvironmentVariable("E1_ALLOW_REMOTE_TEST_DATABASE"),
+        "true",
+        StringComparison.OrdinalIgnoreCase);
+
+    bool isApprovedRemoteTestDatabase =
+        settings.Server == "77.42.0.155" &&
+        settings.Port == 3366 &&
+        settings.Database == "user04";
+
+    if (!isLocalTestDatabase && !(remoteDatabaseOptedIn && isApprovedRemoteTestDatabase))
         throw new InvalidOperationException(
-            "Tests only run against 127.0.0.1:3307/simple_auctions or explicitly allowed database user04.");
+            "Tests only run against the local test database or the explicitly approved remote test database.");
+
     return settings.ConnectionString;
 }
 
