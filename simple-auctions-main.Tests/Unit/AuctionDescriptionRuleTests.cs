@@ -35,7 +35,9 @@ public class AuctionDescriptionRuleTests
         // Assert: no error message means that the description is valid
         Assert.Null(error);
     }
-    
+
+    // ---------- Missing or empty description ----------
+
     [Fact]
     public void Description_Missing_IsInvalid()
     {
@@ -46,6 +48,18 @@ public class AuctionDescriptionRuleTests
         string? error = AuctionRules.ValidateDescription(description);
 
         // Assert: an error message means that the description is invalid
+        Assert.NotNull(error);
+    }
+    
+    [Theory]
+    [InlineData("")]     // empty text
+    [InlineData("   ")]  // only spaces, empty after Trim
+    public void Description_Empty_IsInvalid(string description)
+    {
+        // Act
+        string? error = AuctionRules.ValidateDescription(description);
+
+        // Assert
         Assert.NotNull(error);
     }
 }
