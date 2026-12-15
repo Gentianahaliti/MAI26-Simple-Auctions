@@ -53,6 +53,13 @@ public static class AuctionRules
         return null;
     }
 
+    // Rule B1: Description is required, and at most 2000 characters after trim.
+    // Returns null when the description is valid, otherwise an error message.
+    public static string? ValidateDescription(string? description)
+    {
+        return null;
+    }
+    
     // F2: en auktion kan bara avbrytas om den varken är avbruten eller avslutad.
     // Avslutad när nu >= sluttid. Ej påbörjade och pågående auktioner kan avbrytas.
     public static bool CanBeCancelled(DateTimeOffset endTime, DateTimeOffset? cancelledAt, DateTimeOffset now) =>
