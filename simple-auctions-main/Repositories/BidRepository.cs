@@ -31,18 +31,33 @@ public class BidRepository(IConfiguration configuration)
     {
         await using var connection = new MySqlConnection(connectionString);
         await connection.OpenAsync();
-        // Rule D4: read the auction's start price. It also tells if the auction exists.
+        // Read auction details (start_price for D4, and times/cancelled_at for D2). Also tells if the auction exists.
         decimal startPrice;
+        DateTimeOffset startTime;
+        DateTimeOffset endTime;
+        DateTimeOffset? cancelledAt;
+
         await using (var command = new MySqlCommand(
-            "SELECT start_price FROM auctions WHERE id = @id;", connection))
+            "SELECT start_price, start_time, end_time, cancelled_at FROM auctions WHERE id = @id;", connection))
         {
             command.Parameters.AddWithValue("@id", auctionId);
-            object? result = await command.ExecuteScalarAsync();
-            if (result is null)
+            await using var reader = await command.ExecuteReaderAsync();
+            if (!await reader.ReadAsync())
                 return (null, "Auction not found.", false);
-            startPrice = Convert.ToDecimal(result);
+
+            startPrice = reader.GetDecimal("start_price");
+            startTime = new DateTimeOffset(DateTime.SpecifyKind(reader.GetDateTime("start_time"), DateTimeKind.Utc));
+            endTime = new DateTimeOffset(DateTime.SpecifyKind(reader.GetDateTime("end_time"), DateTimeKind.Utc));
+            int cancelledOrdinal = reader.GetOrdinal("cancelled_at");
+            cancelledAt = await reader.IsDBNullAsync(cancelledOrdinal)
+                ? null
+                : new DateTimeOffset(DateTime.SpecifyKind(reader.GetDateTime(cancelledOrdinal), DateTimeKind.Utc));
         }
 
+        // Rule D2: bids are only allowed while the auction is active
+        string? activeError = BidRules.ValidateAuctionIsActive(startTime, endTime, cancelledAt, DateTimeOffset.UtcNow);
+        if (activeError is not null)
+            return (null, activeError, true);
         string? error = BidRules.Validate(amount);
         if (error is not null)
             return (null, error, true);
