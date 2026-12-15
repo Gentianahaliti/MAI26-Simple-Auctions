@@ -160,17 +160,24 @@ public class AdminCancelAuctionIntegrationTests
         return Convert.ToInt32(await command.ExecuteScalarAsync()) == 1;
     }
 
-    private static string GetTestConnectionString()
-    {
-        string? connectionString = Environment.GetEnvironmentVariable("E1_TEST_CONNECTION_STRING");
-        if (string.IsNullOrWhiteSpace(connectionString))
-            throw new InvalidOperationException("Set E1_TEST_CONNECTION_STRING to the local test database.");
+   private static string GetTestConnectionString()
+{
+    string? connectionString = Environment.GetEnvironmentVariable("E1_TEST_CONNECTION_STRING");
+    if (string.IsNullOrWhiteSpace(connectionString))
+        throw new InvalidOperationException("Set E1_TEST_CONNECTION_STRING to a test database.");
 
-        var settings = new MySqlConnectionStringBuilder(connectionString);
-        if (settings.Server != "127.0.0.1" || settings.Port != 3307 || settings.Database != "simple_auctions")
-            throw new InvalidOperationException("Tests only run against 127.0.0.1:3307/simple_auctions.");
-        return settings.ConnectionString;
-    }
+    var settings = new MySqlConnectionStringBuilder(connectionString);
+    bool isLocalTestDatabase = settings.Server == "127.0.0.1"
+        && settings.Port == 3307
+        && settings.Database == "simple_auctions";
+    bool remoteTestDatabaseAllowed =
+        Environment.GetEnvironmentVariable("E1_ALLOW_REMOTE_TEST_DATABASE") == "true"
+        && settings.Database == "user04";
+    if (!isLocalTestDatabase && !remoteTestDatabaseAllowed)
+        throw new InvalidOperationException(
+            "Tests only run against 127.0.0.1:3307/simple_auctions or explicitly allowed database user04.");
+    return settings.ConnectionString;
+}
 
     private static async Task<int> InsertUserAsync(MySqlConnection connection, string email, bool isAdmin)
     {
