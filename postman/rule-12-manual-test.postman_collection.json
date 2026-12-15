@@ -1,7 +1,7 @@
 {
   "info": {
-    "name": "Regel 12 - Manuellt test (namn 1-200 tecken)",
-    "description": "Regel 12: Namn 1–200 tecken efter trimning (annars 400).\n\nSluttiden ligger alltid i framtiden, så att bara namnet testas.\n\nGÄLLER STARTVERSIONEN av koden (simple-auctions_startpoint), mot den nuvarande databasen med testdata från seed.sql.\n\nFÖRUTSÄTTNINGAR\n- Databasen är igång, och script.sql och seed.sql är körda.\n- API:et är igång på adressen i variabeln baseUrl.\n\nGÖR SÅ HÄR\n1. Skicka anropen ett i taget med Send, uppifrån och ned.\n2. Läs beskrivningen av varje anrop. Där står det förväntade resultatet.\n3. Jämför med svaret och anteckna faktiskt resultat och godkänt/underkänt.\n\nTestet är manuellt. Därför finns inga testskript: du bedömer själv svaren.",
+    "name": "Rule 12 - Manual test (name 1-200 characters)",
+    "description": "Rule 12: Name 1–200 characters after trimming (otherwise 400).\n\nThe end time is always in the future, so that only the name is tested.\n\nAPPLIES TO THE STARTING VERSION of the code (simple-auctions_startpoint), against the current database with test data from seed.sql.\n\nPREREQUISITES\n- The database is running, and script.sql and seed.sql have been run.\n- The API is running at the address in the baseUrl variable.\n\nHOW TO DO IT\n1. Send the requests one at a time with Send, from top to bottom.\n2. Read the description of each request. It states the expected result.\n3. Compare with the response and note the actual result and pass/fail.\n\nThe test is manual. That is why there are no test scripts: you judge the responses yourself.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -13,7 +13,7 @@
   ],
   "item": [
     {
-      "name": "1. Förberedelse: logga in som Anna",
+      "name": "1. Setup: log in as Anna",
       "request": {
         "method": "POST",
         "header": [{ "key": "Content-Type", "value": "application/json" }],
@@ -23,11 +23,11 @@
           "options": { "raw": { "language": "json" } }
         },
         "url": "{{baseUrl}}/api/auth/login",
-        "description": "Loggar in som Anna. Postman sparar cookien automatiskt.\n\nFörväntat: 200 OK, och user.id är 2.\n\nFår du 401 saknas testanvändarna. Kör då seed.sql."
+        "description": "Logs in as Anna. Postman saves the cookie automatically.\n\nExpected: 200 OK, and user.id is 2.\n\nIf you get 401, the test users are missing. Run seed.sql in that case."
       }
     },
     {
-      "name": "2. Test 12.1: tomt namn",
+      "name": "2. Test 12.1: empty name",
       "request": {
         "method": "POST",
         "header": [{ "key": "Content-Type", "value": "application/json" }],
@@ -37,11 +37,11 @@
           "options": { "raw": { "language": "json" } }
         },
         "url": "{{baseUrl}}/api/auctions",
-        "description": "Namnet har 0 tecken.\n\nFörväntat: 400 Bad Request.\n\nKontrollera också: är felmeddelandet lätt att förstå?"
+        "description": "The name has 0 characters.\n\nExpected: 400 Bad Request.\n\nAlso check: is the error message easy to understand?"
       }
     },
     {
-      "name": "3. Test 12.2: bara blanksteg",
+      "name": "3. Test 12.2: only spaces",
       "request": {
         "method": "POST",
         "header": [{ "key": "Content-Type", "value": "application/json" }],
@@ -51,11 +51,11 @@
           "options": { "raw": { "language": "json" } }
         },
         "url": "{{baseUrl}}/api/auctions",
-        "description": "Namnet är 5 blanksteg, alltså 0 tecken efter trimning.\n\nFörväntat: 400 Bad Request.\n\nKontrollera också: är felmeddelandet lätt att förstå?"
+        "description": "The name is 5 spaces, that is 0 characters after trimming.\n\nExpected: 400 Bad Request.\n\nAlso check: is the error message easy to understand?"
       }
     },
     {
-      "name": "4. Test 12.3: 1 tecken",
+      "name": "4. Test 12.3: 1 character",
       "request": {
         "method": "POST",
         "header": [{ "key": "Content-Type", "value": "application/json" }],
@@ -65,11 +65,11 @@
           "options": { "raw": { "language": "json" } }
         },
         "url": "{{baseUrl}}/api/auctions",
-        "description": "Kortaste tillåtna namnet.\n\nFörväntat: 201 Created, och name är \"A\".\n\nFår du 500: anteckna det som en avvikelse. Trolig orsak: startversionens kod sparar bara name, end_time och seller_id, men databasen kräver också vehicle_id, start_time och start_price."
+        "description": "The shortest allowed name.\n\nExpected: 201 Created, and name is \"A\".\n\nIf you get 500: note it as a deviation. Likely cause: the starting version's code only saves name, end_time and seller_id, but the database also requires vehicle_id, start_time and start_price."
       }
     },
     {
-      "name": "5. Test 12.4: 200 tecken",
+      "name": "5. Test 12.4: 200 characters",
       "request": {
         "method": "POST",
         "header": [{ "key": "Content-Type", "value": "application/json" }],
@@ -79,11 +79,11 @@
           "options": { "raw": { "language": "json" } }
         },
         "url": "{{baseUrl}}/api/auctions",
-        "description": "Längsta tillåtna namnet. Det finns i variabeln name200.\n\nFörväntat: 201 Created.\n\nFår du 500: anteckna det som en avvikelse. Trolig orsak: startversionens kod sparar bara name, end_time och seller_id, men databasen kräver också vehicle_id, start_time och start_price."
+        "description": "The longest allowed name. It is in the name200 variable.\n\nExpected: 201 Created.\n\nIf you get 500: note it as a deviation. Likely cause: the starting version's code only saves name, end_time and seller_id, but the database also requires vehicle_id, start_time and start_price."
       }
     },
     {
-      "name": "6. Test 12.5: 201 tecken",
+      "name": "6. Test 12.5: 201 characters",
       "request": {
         "method": "POST",
         "header": [{ "key": "Content-Type", "value": "application/json" }],
@@ -93,11 +93,11 @@
           "options": { "raw": { "language": "json" } }
         },
         "url": "{{baseUrl}}/api/auctions",
-        "description": "Ett tecken för långt. Namnet finns i variabeln name201.\n\nFörväntat: 400 Bad Request.\n\nKontrollera också: är felmeddelandet lätt att förstå?"
+        "description": "One character too long. The name is in the name201 variable.\n\nExpected: 400 Bad Request.\n\nAlso check: is the error message easy to understand?"
       }
     },
     {
-      "name": "7. Test 12.6 (extra): blanksteg runt namnet",
+      "name": "7. Test 12.6 (extra): spaces around the name",
       "request": {
         "method": "POST",
         "header": [{ "key": "Content-Type", "value": "application/json" }],
@@ -107,11 +107,11 @@
           "options": { "raw": { "language": "json" } }
         },
         "url": "{{baseUrl}}/api/auctions",
-        "description": "Blanksteg före och efter namnet ska tas bort.\n\nFörväntat: 201 Created, och name är \"Volvo\" utan blanksteg.\n\nFår du 500: anteckna det som en avvikelse. Trolig orsak: startversionens kod sparar bara name, end_time och seller_id, men databasen kräver också vehicle_id, start_time och start_price."
+        "description": "Spaces before and after the name should be removed.\n\nExpected: 201 Created, and name is \"Volvo\" without spaces.\n\nIf you get 500: note it as a deviation. Likely cause: the starting version's code only saves name, end_time and seller_id, but the database also requires vehicle_id, start_time and start_price."
       }
     },
     {
-      "name": "8. Test 12.7 (extra): namn saknas",
+      "name": "8. Test 12.7 (extra): name missing",
       "request": {
         "method": "POST",
         "header": [{ "key": "Content-Type", "value": "application/json" }],
@@ -121,25 +121,25 @@
           "options": { "raw": { "language": "json" } }
         },
         "url": "{{baseUrl}}/api/auctions",
-        "description": "Fältet name skickas inte med alls.\n\nFörväntat: 400 Bad Request.\n\nKontrollera också: är felmeddelandet lätt att förstå?"
+        "description": "The name field is not sent at all.\n\nExpected: 400 Bad Request.\n\nAlso check: is the error message easy to understand?"
       }
     },
     {
-      "name": "9. Kontroll: sparade auktioner",
+      "name": "9. Check: saved auctions",
       "request": {
         "method": "GET",
         "header": [],
         "url": "{{baseUrl}}/api/auctions",
-        "description": "Listar alla auktioner, sorterade på id. Nya auktioner hamnar därför sist i listan.\n\nFörväntat: 200 OK. Sist i listan finns auktionerna från 12.3, 12.4 och 12.6, med namnen \"A\", 200 st A och \"Volvo\" utan blanksteg. Inga auktioner med ogiltiga namn finns i listan.\n\nOm de testerna gav 500 har ingen auktion tillkommit. Skriv då \"Blockerat\"."
+        "description": "Lists all auctions, sorted by id. New auctions therefore end up last in the list.\n\nExpected: 200 OK. Last in the list are the auctions from 12.3, 12.4 and 12.6, with the names \"A\", 200 A's and \"Volvo\" without spaces. No auctions with invalid names are in the list.\n\nIf those tests gave 500, no auction has been added. Write \"Blocked\" in that case."
       }
     },
     {
-      "name": "10. Städa: logga ut",
+      "name": "10. Cleanup: log out",
       "request": {
         "method": "DELETE",
         "header": [],
         "url": "{{baseUrl}}/api/auth/login",
-        "description": "Loggar ut. Fungerar även om du redan är utloggad.\n\nFörväntat: 204 No Content."
+        "description": "Logs out. Also works if you are already logged out.\n\nExpected: 204 No Content."
       }
     }
   ]
