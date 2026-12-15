@@ -36,7 +36,7 @@ public class AuctionSellerIntegrationTests
 {
     private const string TestPassword = "Seller-Test-Password-123!";
 
-    [Fact(Skip = "Blocked: AuctionRepository.Create does not save vehicle_id and start_price, so the API returns 500.")] // remove after implementing vehicle_id
+    [Fact(Skip = "Blocked: AuctionRepository.Create does not save vehicle_id, so the API returns 500.")] // remove after implementing vehicle_id
     public async Task LoggedInUser_CreatesAuction_SavedSellerIsLoggedInUser()
     {
         // Arrange: connect to the test database
@@ -57,7 +57,8 @@ public class AuctionSellerIntegrationTests
             using HttpClient client = CreateClient(app);
             await LoginAsync(client, annaEmail);
 
-            var newAuction = new { name = auctionName, endTime = "2030-01-01T12:00:00Z" };
+            // The start price is valid (rule B2), so that only the seller is tested
+            var newAuction = new { name = auctionName, startTime = "2029-12-01T12:00:00Z", endTime = "2030-01-01T12:00:00Z", startPrice = 10000m };
 
             // Act: Anna creates an auction through the API
             using HttpResponseMessage response = await client.PostAsJsonAsync("/api/auctions", newAuction);
@@ -81,7 +82,7 @@ public class AuctionSellerIntegrationTests
         }
     }
 
-    [Fact(Skip = "Blocked: AuctionRepository.Create does not save vehicle_id and start_price, so the API returns 500.")] // remove after implementing vehicle_id
+    [Fact(Skip = "Blocked: AuctionRepository.Create does not save vehicle_id, so the API returns 500.")] // remove after implementing vehicle_id
     public async Task SellerIdInRequest_IsIgnored_SavedSellerIsLoggedInUser()
     {
         // Arrange: connect to the test database
@@ -104,7 +105,8 @@ public class AuctionSellerIntegrationTests
             await LoginAsync(client, annaEmail);
 
             // Anna tries to create the auction in Björn's name by sending his id
-            var newAuction = new { name = auctionName, endTime = "2030-01-01T12:00:00Z", sellerId = bjornId };
+            // The start price is valid (rule B2), so that only the seller is tested
+            var newAuction = new { name = auctionName, startTime = "2029-12-01T12:00:00Z", endTime = "2030-01-01T12:00:00Z", startPrice = 10000m, sellerId = bjornId };
 
             // Act: Anna creates the auction through the API
             using HttpResponseMessage response = await client.PostAsJsonAsync("/api/auctions", newAuction);

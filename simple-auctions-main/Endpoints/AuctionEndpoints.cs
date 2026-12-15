@@ -83,10 +83,19 @@ public static class AuctionEndpoints
             if (AuctionRules.ValidateName(data.Name) is not null
                 || !endTimeIsInFuture)
                 return Results.BadRequest(new { message = "Name (1–200 characters) and a future endTime are required." });
+
+            // Start time is required and must be before the end time
             var timeError = AuctionRules.ValidateTimes(data.StartTime, data.EndTime);
             if (timeError is not null)
                 return Results.BadRequest(new { message = timeError });
-            var auction = await repository.Create(data.Name.Trim(), data.StartTime!.Value, data.EndTime, sellerId.Value);
+
+            // Rule B2: start price is required, greater than 0, with at most two decimals
+            string? startPriceError = AuctionRules.ValidateStartPrice(data.StartPrice);
+            if (startPriceError is not null)
+                return Results.BadRequest(new { message = startPriceError });
+
+            var auction = await repository.Create(
+                data.Name.Trim(), data.StartTime!.Value, data.EndTime, data.StartPrice!.Value, sellerId.Value);
             return Results.Created($"/api/auctions/{auction.Id}", auction);
         });
     }

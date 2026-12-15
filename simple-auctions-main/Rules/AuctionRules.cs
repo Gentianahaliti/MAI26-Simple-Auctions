@@ -25,7 +25,7 @@ public static class AuctionRules
     }
 
     // NAH - Rule 13: End time has to be in the future
-    // True if end timei s later than now, otherwise false
+    // True if end time is later than now, otherwise false
     public static bool IsEndTimeInFuture(DateTimeOffset endTime, DateTimeOffset now)
     {
         if (endTime > now)
@@ -33,7 +33,27 @@ public static class AuctionRules
         else return false;
     }
 
-     // F2: en auktion kan bara avbrytas om den varken är avbruten eller avslutad.
+    // Rule B2: Start price is required, greater than 0, and has at most two decimals.
+    // Returns null when the start price is valid, otherwise an error message.
+    public static string? ValidateStartPrice(decimal? startPrice)
+    {
+        // The start price is missing
+        if (startPrice is null)
+            return "Start price is required.";
+
+        // The start price is 0 or less
+        if (startPrice.Value <= 0)
+            return "Start price must be greater than 0.";
+
+        // Rounding to two decimals changes the value, so it has more than two decimals
+        decimal roundedPrice = decimal.Round(startPrice.Value, 2);
+        if (roundedPrice != startPrice.Value)
+            return "Start price must have at most two decimals.";
+
+        return null;
+    }
+
+    // F2: en auktion kan bara avbrytas om den varken är avbruten eller avslutad.
     // Avslutad när nu >= sluttid. Ej påbörjade och pågående auktioner kan avbrytas.
     public static bool CanBeCancelled(DateTimeOffset endTime, DateTimeOffset? cancelledAt, DateTimeOffset now) =>
         cancelledAt is null && now < endTime;

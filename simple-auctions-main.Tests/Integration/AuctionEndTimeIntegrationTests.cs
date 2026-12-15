@@ -35,7 +35,7 @@ public class AuctionEndTimeIntegrationTests
 {
     private const string TestPassword = "EndTime-Test-Password-123!";
 
-    [Fact(Skip = "Blocked: AuctionRepository.Create does not save vehicle_id and start_price, so the API returns 500.")] // remove after implementing vehicle_id
+    [Fact(Skip = "Blocked: AuctionRepository.Create does not save vehicle_id, so the API returns 500.")] // remove after implementing vehicle_id
     public async Task EndTimeInFuture_AuctionIsSaved_WithEndTimeInUtc()
     {
         // Arrange: connect to the test database
@@ -58,12 +58,13 @@ public class AuctionEndTimeIntegrationTests
 
             // The end time is sent with the offset +02:00.
             // 14:00 with offset +02:00 is the same point in time as 12:00 UTC.
-            // The start time is required by the API and must be before the end time.
+            // The start price is valid (rule B2), so that only the end time is tested
             var newAuction = new
             {
                 name = auctionName,
                 startTime = "2029-12-01T14:00:00+02:00",
-                endTime = "2030-01-01T14:00:00+02:00"
+                endTime = "2030-01-01T14:00:00+02:00",
+                startPrice = 10000m
             };
 
             // Act: create the auction through the API
@@ -122,11 +123,12 @@ public class AuctionEndTimeIntegrationTests
             using HttpClient client = CreateClient(app);
             await LoginAsync(client, email);
 
-            // The end time was one minute ago.
+            // The end time was one minute ago
             // The start time is valid (one hour ago, before the end time), so the end time is the only error.
             DateTimeOffset oneHourAgo = DateTimeOffset.UtcNow.AddHours(-1);
             DateTimeOffset oneMinuteAgo = DateTimeOffset.UtcNow.AddMinutes(-1);
-            var newAuction = new { name = auctionName, startTime = oneHourAgo, endTime = oneMinuteAgo };
+            // The start price is valid (rule B2), so that only the end time is tested
+            var newAuction = new { name = auctionName, startTime = oneHourAgo, endTime = oneMinuteAgo, startPrice = 10000m };
 
             // Act: try to create the auction through the API
             using HttpResponseMessage response = await client.PostAsJsonAsync("/api/auctions", newAuction);
