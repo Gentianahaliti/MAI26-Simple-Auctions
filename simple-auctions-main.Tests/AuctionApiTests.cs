@@ -104,7 +104,8 @@ public class AuctionApiTests : IClassFixture<WebApplicationFactory<Program>>
         {
             name = "Valid Auction",
             startTime,
-            endTime
+            endTime,
+            startPrice = 10000m
         });
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
@@ -140,7 +141,7 @@ public class AuctionApiTests : IClassFixture<WebApplicationFactory<Program>>
     private sealed class FakeAuctionRepository()
         : AuctionRepository(CreateFakeConfig())
     {
-        public override Task<Auction> Create(string name, DateTimeOffset startTime, DateTimeOffset endTime, int userId) =>
+        public override Task<Auction> Create(string name, DateTimeOffset startTime, DateTimeOffset endTime, decimal startPrice, int userId) =>
             Task.FromResult(new Auction(1, name, startTime, endTime, userId));
     }
 }

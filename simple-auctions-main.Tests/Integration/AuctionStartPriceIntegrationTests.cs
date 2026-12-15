@@ -56,8 +56,14 @@ public class AuctionStartPriceIntegrationTests
             using HttpClient client = CreateClient(app);
             await LoginAsync(client, email);
 
-            // The request has no startPrice
-            var newAuction = new { name = auctionName, endTime = "2030-01-01T12:00:00Z" };
+            // The request has no startPrice.
+            // Name, start time and end time are valid, so the missing start price is the only error.
+            var newAuction = new
+            {
+                name = auctionName,
+                startTime = "2029-12-01T12:00:00Z",
+                endTime = "2030-01-01T12:00:00Z"
+            };
 
             // Act: try to create the auction through the API
             using HttpResponseMessage response = await client.PostAsJsonAsync("/api/auctions", newAuction);
@@ -100,8 +106,15 @@ public class AuctionStartPriceIntegrationTests
             await LoginAsync(client, email);
 
             // The request has an invalid startPrice
+            // Name, start time and end time are valid, so the start price is the only error.
             decimal startPrice = decimal.Parse(text, CultureInfo.InvariantCulture);
-            var newAuction = new { name = auctionName, endTime = "2030-01-01T12:00:00Z", startPrice = startPrice };
+            var newAuction = new
+            {
+                name = auctionName,
+                startTime = "2029-12-01T12:00:00Z",
+                endTime = "2030-01-01T12:00:00Z",
+                startPrice = startPrice
+            };
 
             // Act: try to create the auction through the API
             using HttpResponseMessage response = await client.PostAsJsonAsync("/api/auctions", newAuction);

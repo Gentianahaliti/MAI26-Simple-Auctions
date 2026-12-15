@@ -127,16 +127,17 @@ public class AuctionRepository(IConfiguration configuration)
         return CancelResult.Cancelled;
     }
 
-    public virtual async Task<Auction> Create(string name, DateTimeOffset startTime, DateTimeOffset endTime, int sellerId)
+    public virtual async Task<Auction> Create(string name, DateTimeOffset startTime, DateTimeOffset endTime, decimal startPrice, int sellerId)
     {
         await using var connection = new MySqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new MySqlCommand("""
-            INSERT INTO auctions (name, start_time, end_time, seller_id) VALUES (@name, @start, @end, @seller);
+            INSERT INTO auctions (name, start_time, end_time, start_price, seller_id) VALUES (@name, @start, @end, @startPrice, @seller);
             """, connection);
         command.Parameters.AddWithValue("@name", name);
         command.Parameters.AddWithValue("@start", startTime.UtcDateTime);
         command.Parameters.AddWithValue("@end", endTime.UtcDateTime);
+        command.Parameters.AddWithValue("@startPrice", startPrice);
         command.Parameters.AddWithValue("@seller", sellerId);
         await command.ExecuteNonQueryAsync();
         return new Auction(checked((int)command.LastInsertedId), name, startTime.ToUniversalTime(), endTime.ToUniversalTime(), sellerId);
