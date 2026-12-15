@@ -76,9 +76,13 @@ public static class AuctionRules
     // Returns null when the model is valid, otherwise an error message.
     public static string? ValidateModel(string? model)
     {
+        // The model is missing (null), empty ("") or only spaces ("   ")
+        if (string.IsNullOrWhiteSpace(model))
+            return "Model is required.";
+            
         return null;
     }
-    
+
     // F2: en auktion kan bara avbrytas om den varken är avbruten eller avslutad.
     // Avslutad när nu >= sluttid. Ej påbörjade och pågående auktioner kan avbrytas.
     public static bool CanBeCancelled(DateTimeOffset endTime, DateTimeOffset? cancelledAt, DateTimeOffset now) =>

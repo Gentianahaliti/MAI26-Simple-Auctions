@@ -36,4 +36,19 @@ public class AuctionModelRuleTests
         // Assert: no error message means that the model is valid
         Assert.Null(error);
     }
+
+    // ---------- Missing or empty model ----------
+
+    [Fact]
+    public void Model_Missing_IsInvalid()
+    {
+        // Arrange: null means that the model was not sent at all
+        string? model = null;
+
+        // Act
+        string? error = AuctionRules.ValidateModel(model);
+
+        // Assert: an error message means that the model is invalid
+        Assert.NotNull(error);
+    }
 }
