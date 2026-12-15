@@ -33,7 +33,7 @@ public class AuctionRepository(IConfiguration configuration)
         await connection.OpenAsync();
         await using var command = new MySqlCommand(
             $"""
-            SELECT a.id, a.name, a.start_time, a.end_time, a.seller_id
+            SELECT a.id, a.name, a.start_time, a.end_time, a.seller_id, a.cancelled_at
             FROM auctions a
             WHERE {statusFilter}
             ORDER BY {orderBy};
@@ -50,7 +50,7 @@ public class AuctionRepository(IConfiguration configuration)
         await using var connection = new MySqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new MySqlCommand(
-            "SELECT id, name, start_time, end_time, seller_id FROM auctions WHERE seller_id = @seller ORDER BY id;",
+            "SELECT id, name, start_time, end_time, seller_id, cancelled_at FROM auctions WHERE seller_id = @seller ORDER BY id;",
             connection);
         command.Parameters.AddWithValue("@seller", sellerId);
         await using var reader = await command.ExecuteReaderAsync();
@@ -65,7 +65,7 @@ public class AuctionRepository(IConfiguration configuration)
         await using var connection = new MySqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new MySqlCommand("""
-            SELECT DISTINCT auctions.id, auctions.name, auctions.start_time, auctions.end_time, auctions.seller_id
+            SELECT DISTINCT auctions.id, auctions.name, auctions.start_time, auctions.end_time, auctions.seller_id, auctions.cancelled_at
             FROM auctions
             INNER JOIN bids ON bids.auction_id = auctions.id
             WHERE bids.buyer_id = @bidder
@@ -86,7 +86,7 @@ public class AuctionRepository(IConfiguration configuration)
         await using var connection = new MySqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new MySqlCommand(
-            "SELECT id, name, start_time, end_time, seller_id FROM auctions WHERE id = @id;", connection);
+            "SELECT id, name, start_time, end_time, seller_id, cancelled_at FROM auctions WHERE id = @id;", connection);
         command.Parameters.AddWithValue("@id", id);
         await using var reader = await command.ExecuteReaderAsync();
         return await reader.ReadAsync() ? ReadAuction(reader) : null;
@@ -144,11 +144,13 @@ public class AuctionRepository(IConfiguration configuration)
     }
 
     private static Auction ReadAuction(MySqlDataReader reader) => new(
-        reader.GetInt32("id"),
-        reader.GetString("name"),
-        new DateTimeOffset(DateTime.SpecifyKind(reader.GetDateTime("start_time"), DateTimeKind.Utc)),
-        new DateTimeOffset(DateTime.SpecifyKind(reader.GetDateTime("end_time"), DateTimeKind.Utc)),
-        reader.GetInt32("seller_id"));
+    reader.GetInt32("id"),
+    reader.GetString("name"),
+    new DateTimeOffset(DateTime.SpecifyKind(reader.GetDateTime("start_time"), DateTimeKind.Utc)),
+    new DateTimeOffset(DateTime.SpecifyKind(reader.GetDateTime("end_time"), DateTimeKind.Utc)),
+    reader.GetInt32("seller_id"),
+    reader.IsDBNull(reader.GetOrdinal("cancelled_at"))
+        ? null
+        : new DateTimeOffset(DateTime.SpecifyKind(reader.GetDateTime("cancelled_at"), DateTimeKind.Utc)));
 }
-
 public enum CancelResult { Cancelled, NotFound, NotCancellable }

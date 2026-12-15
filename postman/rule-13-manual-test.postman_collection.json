@@ -1,0 +1,122 @@
+{
+  "info": {
+    "name": "Rule 13 - Manual test (end time in the future)",
+    "description": "Rule 13: The end time must be in the future (otherwise 400).\n\nThe boundary at exactly now cannot be hit by hand. It needs to be tested in a unit test with a fixed time.\n\nAPPLIES TO THE STARTING VERSION of the code (simple-auctions_startpoint), against the current database with test data from seed.sql.\n\nPREREQUISITES\n- The database is running, and script.sql and seed.sql have been run.\n- The API is running at the address in the baseUrl variable.\n\nHOW TO DO IT\n1. Send the requests one at a time with Send, from top to bottom.\n2. Read the description of each request. It states the expected result.\n3. Compare with the response and note the actual result and pass/fail.\n\nThe test is manual. That is why there are no test scripts: you judge the responses yourself.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" },
+    { "key": "password", "value": "TestSecret1!" },
+    { "key": "futureTime", "value": "2030-01-01T12:00:00Z" },
+    { "key": "soonTime", "value": "2030-01-01T12:00:00Z" }
+  ],
+  "item": [
+    {
+      "name": "1. Setup: log in as Anna",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"seller.anna@example.test\",\n  \"password\": \"{{password}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auth/login",
+        "description": "Logs in as Anna. Postman saves the cookie automatically.\n\nExpected: 200 OK, and user.id is 2.\n\nIf you get 401, the test users are missing. Run seed.sql in that case."
+      }
+    },
+    {
+      "name": "2. Test 13.1: end time has passed",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Regel 13 passerad\",\n  \"endTime\": \"2020-01-01T12:00:00Z\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "The end time is in the year 2020.\n\nExpected: 400 Bad Request.\n\nAlso check: is the error message easy to understand?"
+      }
+    },
+    {
+      "name": "3. Test 13.2: end time is now",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Regel 13 nu\",\n  \"endTime\": \"{{$isoTimestamp}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "Postman replaces {{$isoTimestamp}} with the time when you click Send. By the time the API receives the request, that time has already passed.\n\nExpected: 400 Bad Request.\n\nAssumes that Postman and the API run on the same computer, so that the clocks are the same."
+      }
+    },
+    {
+      "name": "4. Test 13.3: end time in a few minutes",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Regel 13 snart\",\n  \"endTime\": \"{{soonTime}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "DO THIS FIRST: change the soonTime variable to a time a few minutes ahead, in UTC. Swedish winter time is UTC+1, so 15:05 in Sweden is written 14:05 with Z at the end, e.g. 2026-12-15T14:05:00Z.\n\nExpected: 201 Created.\n\nIf you get 500: note it as a deviation. Likely cause: the starting version's code only saves name, end_time and seller_id, but the database also requires vehicle_id, start_time and start_price.\n\nFor rule 13, what matters is that the response is not 400."
+      }
+    },
+    {
+      "name": "5. Test 13.4: end time far ahead",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Regel 13 framtid\",\n  \"endTime\": \"{{futureTime}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "The end time is in the year 2030.\n\nExpected: 201 Created, and endTime is the same time that you sent.\n\nIf you get 500: note it as a deviation. Likely cause: the starting version's code only saves name, end_time and seller_id, but the database also requires vehicle_id, start_time and start_price.\n\nFor rule 13, what matters is that the response is not 400."
+      }
+    },
+    {
+      "name": "6. Test 13.5 (extra): end time missing",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Regel 13 saknas\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "The endTime field is not sent at all.\n\nExpected: 400 Bad Request.\n\nAlso check: is the error message easy to understand?"
+      }
+    },
+    {
+      "name": "7. Test 13.6 (extra): end time is plain text",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Regel 13 text\",\n  \"endTime\": \"imorgon\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "The end time is the word imorgon (Swedish for \"tomorrow\") instead of a date.\n\nExpected: 400 Bad Request, since the error is in the request.\n\nIf you get 500: note it as a deviation. An invalid request should not cause a server error."
+      }
+    },
+    {
+      "name": "8. Cleanup: log out",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/login",
+        "description": "Logs out. Also works if you are already logged out.\n\nExpected: 204 No Content."
+      }
+    }
+  ]
+}

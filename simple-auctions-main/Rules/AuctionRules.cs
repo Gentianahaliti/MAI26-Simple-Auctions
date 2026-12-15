@@ -25,7 +25,7 @@ public static class AuctionRules
     }
 
     // NAH - Rule 13: End time has to be in the future
-    // True if end timei s later than now, otherwise false
+    // True if end time is later than now, otherwise false
     public static bool IsEndTimeInFuture(DateTimeOffset endTime, DateTimeOffset now)
     {
         if (endTime > now)
@@ -52,8 +52,27 @@ public static class AuctionRules
 
         return null;
     }
+
     // F2: en auktion kan bara avbrytas om den varken är avbruten eller avslutad.
     // Avslutad när nu >= sluttid. Ej påbörjade och pågående auktioner kan avbrytas.
     public static bool CanBeCancelled(DateTimeOffset endTime, DateTimeOffset? cancelledAt, DateTimeOffset now) =>
         cancelledAt is null && now < endTime;
+
+    // C1: Exakt en status: cancelled, upcoming, active eller ended
+    public static string GetStatus(
+        DateTimeOffset startTime,
+        DateTimeOffset endTime,
+        DateTimeOffset? cancelledAt,
+        DateTimeOffset now)
+    {
+        if (cancelledAt is not null)
+            return "cancelled";
+        if (now < startTime)
+            return "upcoming";
+        if (now < endTime)
+            return "active";
+        return "ended";
+    }
 }
+
+
