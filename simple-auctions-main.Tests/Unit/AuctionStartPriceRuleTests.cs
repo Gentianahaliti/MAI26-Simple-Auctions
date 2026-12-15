@@ -38,4 +38,19 @@ public class AuctionStartPriceRuleTests
         // Assert: no error message means that the price is valid
         Assert.Null(error);
     }
+
+    // ---------- Missing start price ----------
+
+    [Fact]
+    public void StartPrice_Missing_IsInvalid()
+    {
+        // Arrange: no start price was sent
+        decimal? startPrice = null;
+
+        // Act: ask the rule if the start price is valid
+        string? error = AuctionRules.ValidateStartPrice(startPrice);
+
+        // Assert: there should be an error message
+        Assert.NotNull(error);
+    }
 }

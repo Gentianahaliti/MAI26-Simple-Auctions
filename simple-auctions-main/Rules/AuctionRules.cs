@@ -37,6 +37,10 @@ public static class AuctionRules
     // Returns null when the start price is valid, otherwise an error message.
     public static string? ValidateStartPrice(decimal? startPrice)
     {
+        // The start price is missing
+        if (startPrice is null)
+            return "Start price is required.";
+
         return null;
     }
     // F2: en auktion kan bara avbrytas om den varken är avbruten eller avslutad.
