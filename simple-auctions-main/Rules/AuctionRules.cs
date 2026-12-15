@@ -53,6 +53,9 @@ public static class AuctionRules
         return null;
     }
 
+    // Rule B1: the max length of the description. Same as the column vehicles.description, VARCHAR(2000).
+    public const int DescriptionMaxLength = 2000;
+
     // Rule B1: Description is required, and at most 2000 characters after trim.
     // Returns null when the description is valid, otherwise an error message.
     public static string? ValidateDescription(string? description)

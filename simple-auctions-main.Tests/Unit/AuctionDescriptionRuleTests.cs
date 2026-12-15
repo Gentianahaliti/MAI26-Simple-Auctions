@@ -50,12 +50,27 @@ public class AuctionDescriptionRuleTests
         // Assert: an error message means that the description is invalid
         Assert.NotNull(error);
     }
-    
+
     [Theory]
     [InlineData("")]     // empty text
     [InlineData("   ")]  // only spaces, empty after Trim
     public void Description_Empty_IsInvalid(string description)
     {
+        // Act
+        string? error = AuctionRules.ValidateDescription(description);
+
+        // Assert
+        Assert.NotNull(error);
+    }
+    
+    // ---------- Too long description ----------
+
+    [Fact]
+    public void Description_MaxLengthPlusOne_IsInvalid()
+    {
+        // Arrange: 2001 characters, one more than allowed
+        string description = new string('a', 2001);
+
         // Act
         string? error = AuctionRules.ValidateDescription(description);
 
