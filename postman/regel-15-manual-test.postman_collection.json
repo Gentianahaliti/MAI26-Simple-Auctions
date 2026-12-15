@@ -1,0 +1,84 @@
+{
+  "info": {
+    "name": "Regel 15 - Manuellt test (alla kan se auktioner)",
+    "description": "Regel 15: Alla, även utloggade, kan lista auktioner och se en auktion med budhistorik.\n\nTiderna i seed.sql räknas från när skriptet kördes. Auktion 5 och 6 är alltid avslutade, men auktion 1 pågår bara i 2 timmar.\n\nGÄLLER STARTVERSIONEN av koden (simple-auctions_startpoint), mot den nuvarande databasen med testdata från seed.sql.\n\nFÖRUTSÄTTNINGAR\n- Databasen är igång, och script.sql och seed.sql är körda.\n- API:et är igång på adressen i variabeln baseUrl.\n\nGÖR SÅ HÄR\n1. Skicka anropen ett i taget med Send, uppifrån och ned.\n2. Läs beskrivningen av varje anrop. Där står det förväntade resultatet.\n3. Jämför med svaret och anteckna faktiskt resultat och godkänt/underkänt.\n\nTestet är manuellt. Därför finns inga testskript: du bedömer själv svaren.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" }
+  ],
+  "item": [
+    {
+      "name": "1. Förberedelse: logga ut",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/login",
+        "description": "Loggar ut. Fungerar även om du redan är utloggad.\n\nFörväntat: 204 No Content."
+      }
+    },
+    {
+      "name": "2. Förberedelse: kontrollera att du är utloggad",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/login",
+        "description": "Testet gäller utloggade användare, så det är viktigt att du verkligen är utloggad.\n\nFörväntat: 401 Unauthorized."
+      }
+    },
+    {
+      "name": "3. Test 15.1: lista auktioner",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "Startversionen listar alla auktioner, både pågående och avslutade, sorterade på id.\n\nFörväntat: 200 OK, och auktion 1–8 från seed.sql finns i listan.\n\nObservera: startversionen känner inte till starttid eller avbrutna auktioner. Auktion 4 (har inte startat) och 7 (avbruten) visas därför som vanliga auktioner."
+      }
+    },
+    {
+      "name": "4. Test 15.2: budhistorik separat",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/auctions/5/bids",
+        "description": "Hämtar bara buden för auktion 5.\n\nFörväntat: 200 OK och 3 bud (14000, 13900 och 10500), med högsta budet först."
+      }
+    },
+    {
+      "name": "5. Test 15.3: avslutad auktion med bud",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/auctions/5",
+        "description": "Förväntat: 200 OK med\n- ended: true\n- currentPrice: 14000.00\n- winnerId: 4\n- bids: 3 bud (14000, 13900 och 10500)\n\nKontrollera också: är budhistoriken lätt att förstå? Visas något som inte borde vara offentligt?"
+      }
+    },
+    {
+      "name": "6. Test 15.4: avslutad auktion utan bud",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/auctions/6",
+        "description": "Förväntat: 200 OK med\n- ended: true\n- currentPrice: null\n- winnerId: null\n- bids: tom lista"
+      }
+    },
+    {
+      "name": "7. Test 15.5: auktion 1 med bud",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/auctions/1",
+        "description": "Förväntat: 200 OK med currentPrice 12500.50 och 3 bud.\n\nInom 2 timmar efter seed.sql pågår auktionen: ended är false och winnerId är null.\nDärefter är den avslutad: ended är true och winnerId är 4."
+      }
+    },
+    {
+      "name": "8. Test 15.6: okänt id",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/auctions/9999",
+        "description": "Auktionen finns inte.\n\nFörväntat: 404 Not Found."
+      }
+    }
+  ]
+}

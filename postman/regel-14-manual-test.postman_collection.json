@@ -1,0 +1,129 @@
+{
+  "info": {
+    "name": "Regel 14 - Manuellt test (säljaren är inloggad användare)",
+    "description": "Regel 14: Säljaren är alltid den inloggade användaren.\n\nOBS: testet kräver att det går att skapa auktioner. Ger anrop 3 svaret 500 är testet blockerat. Anteckna det, och kör om testet när felet är rättat.\n\nGÄLLER STARTVERSIONEN av koden (simple-auctions_startpoint), mot den nuvarande databasen med testdata från seed.sql.\n\nFÖRUTSÄTTNINGAR\n- Databasen är igång, och script.sql och seed.sql är körda.\n- API:et är igång på adressen i variabeln baseUrl.\n\nGÖR SÅ HÄR\n1. Skicka anropen ett i taget med Send, uppifrån och ned.\n2. Läs beskrivningen av varje anrop. Där står det förväntade resultatet.\n3. Jämför med svaret och anteckna faktiskt resultat och godkänt/underkänt.\n\nTestet är manuellt. Därför finns inga testskript: du bedömer själv svaren.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" },
+    { "key": "password", "value": "TestSecret1!" },
+    { "key": "futureTime", "value": "2030-01-01T12:00:00Z" }
+  ],
+  "item": [
+    {
+      "name": "1. Förberedelse: logga ut",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/login",
+        "description": "Loggar ut. Fungerar även om du redan är utloggad.\n\nFörväntat: 204 No Content."
+      }
+    },
+    {
+      "name": "2. Förberedelse: logga in som Anna",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"seller.anna@example.test\",\n  \"password\": \"{{password}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auth/login",
+        "description": "Loggar in som Anna. Postman sparar cookien automatiskt.\n\nFörväntat: 200 OK, och user.id är 2.\n\nFår du 401 saknas testanvändarna. Kör då seed.sql."
+      }
+    },
+    {
+      "name": "3. Test 14.1: Anna skapar auktion",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Regel 14 Anna\",\n  \"endTime\": \"{{futureTime}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "Anna (id 2) skapar en auktion.\n\nFörväntat: 201 Created, och sellerId är 2.\n\nFår du 500: anteckna det som en avvikelse. Trolig orsak: startversionens kod sparar bara name, end_time och seller_id, men databasen kräver också vehicle_id, start_time och start_price."
+      }
+    },
+    {
+      "name": "4. Test 14.2: Anna skickar med Björns id",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Regel 14 fel säljare\",\n  \"endTime\": \"{{futureTime}}\",\n  \"sellerId\": 3\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "Anna försöker skapa en auktion i Björns namn genom att skicka med sellerId 3.\n\nFörväntat: 201 Created, och sellerId är ändå 2. Det skickade värdet ska ignoreras.\n\nFår du 500: anteckna det som en avvikelse. Trolig orsak: startversionens kod sparar bara name, end_time och seller_id, men databasen kräver också vehicle_id, start_time och start_price."
+      }
+    },
+    {
+      "name": "5. Test 14.3: sparad säljare för Annas auktioner",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "Listar alla auktioner och visar vad som faktiskt har sparats. Nya auktioner hamnar sist i listan.\n\nFörväntat: 200 OK. \"Regel 14 Anna\" och \"Regel 14 fel säljare\" finns i listan, och sellerId är 2 på båda.\n\nOm test 14.1 och 14.2 gav 500 finns inga nya auktioner. Skriv då \"Blockerat\"."
+      }
+    },
+    {
+      "name": "6. Förberedelse: logga ut Anna",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/login",
+        "description": "Loggar ut. Fungerar även om du redan är utloggad.\n\nFörväntat: 204 No Content."
+      }
+    },
+    {
+      "name": "7. Förberedelse: logga in som Björn",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"seller.bjorn@example.test\",\n  \"password\": \"{{password}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auth/login",
+        "description": "Loggar in som Björn. Postman sparar cookien automatiskt.\n\nFörväntat: 200 OK, och user.id är 3.\n\nFår du 401 saknas testanvändarna. Kör då seed.sql."
+      }
+    },
+    {
+      "name": "8. Test 14.4: Björn skapar auktion",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Regel 14 Björn\",\n  \"endTime\": \"{{futureTime}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "Björn (id 3) skapar en auktion.\n\nFörväntat: 201 Created, och sellerId är 3.\n\nFår du 500: anteckna det som en avvikelse. Trolig orsak: startversionens kod sparar bara name, end_time och seller_id, men databasen kräver också vehicle_id, start_time och start_price."
+      }
+    },
+    {
+      "name": "9. Test 14.5: sparad säljare för Björns auktion",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "Listar alla auktioner igen.\n\nFörväntat: 200 OK. \"Regel 14 Björn\" har sellerId 3, och Annas två auktioner har fortfarande sellerId 2.\n\nOm test 14.4 gav 500 finns ingen ny auktion. Skriv då \"Blockerat\"."
+      }
+    },
+    {
+      "name": "10. Städa: logga ut",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/login",
+        "description": "Loggar ut. Fungerar även om du redan är utloggad.\n\nFörväntat: 204 No Content."
+      }
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "info": {
+    "name": "Regel 10 - Manuellt test (egen användare)",
+    "description": "Regel 10: GET /api/users/{id} kräver inloggning och visar bara egen användare (annars 403).\n\nGÄLLER STARTVERSIONEN av koden (simple-auctions_startpoint), mot den nuvarande databasen med testdata från seed.sql.\n\nFÖRUTSÄTTNINGAR\n- Databasen är igång, och script.sql och seed.sql är körda.\n- API:et är igång på adressen i variabeln baseUrl.\n\nGÖR SÅ HÄR\n1. Skicka anropen ett i taget med Send, i ordning från 1 till 7.\n2. Läs beskrivningen av varje anrop. Där står det förväntade resultatet.\n3. Jämför med svaret och anteckna faktiskt resultat och godkänt/underkänt.\n\nTestet är manuellt. Därför finns inga testskript: du bedömer själv svaren.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" },
+    { "key": "email", "value": "seller.anna@example.test" },
+    { "key": "password", "value": "TestSecret1!" },
+    { "key": "ownUserId", "value": "2" },
+    { "key": "otherUserId", "value": "3" },
+    { "key": "unknownUserId", "value": "9999" }
+  ],
+  "item": [
+    {
+      "name": "1. Förberedelse: logga ut",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/login",
+        "description": "Ser till att du är utloggad innan testet börjar.\n\nFörväntat: 204 No Content."
+      }
+    },
+    {
+      "name": "2. Test 10.1: utloggad hämtar användare",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/users/{{ownUserId}}",
+        "description": "Du är utloggad och försöker hämta Annas uppgifter.\n\nFörväntat: 401 Unauthorized.\n\nKontrollera också: svaret innehåller inga uppgifter om Anna."
+      }
+    },
+    {
+      "name": "3. Förberedelse: logga in som Anna",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auth/login",
+        "description": "Loggar in som Anna. Postman sparar cookien automatiskt och skickar med den i nästa anrop.\n\nFörväntat: 200 OK, och user.id är 2.\n\nFår du 401 saknas testanvändarna. Kör då seed.sql."
+      }
+    },
+    {
+      "name": "4. Test 10.2: Anna hämtar sig själv",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/users/{{ownUserId}}",
+        "description": "Anna är inloggad och hämtar sina egna uppgifter.\n\nFörväntat: 200 OK med id 2 och e-post seller.anna@example.test.\n\nKontrollera också: svaret innehåller varken lösenord eller hash."
+      }
+    },
+    {
+      "name": "5. Test 10.3: Anna hämtar Björn",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/users/{{otherUserId}}",
+        "description": "Anna är inloggad och försöker hämta en annan användare (Björn, id 3).\n\nFörväntat: 403 Forbidden.\n\nKontrollera också: svaret innehåller inga uppgifter om Björn."
+      }
+    },
+    {
+      "name": "6. Test 10.4 (extra): Anna hämtar okänt id",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/users/{{unknownUserId}}",
+        "description": "Anna är inloggad och försöker hämta en användare som inte finns.\n\nFörväntat: 403 Forbidden, samma svar som i test 10.3.\n\nVarför: om svaret vore 404 skulle man kunna lista ut vilka id:n som finns."
+      }
+    },
+    {
+      "name": "7. Städa: logga ut",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/login",
+        "description": "Loggar ut Anna när testet är klart.\n\nFörväntat: 204 No Content."
+      }
+    }
+  ]
+}

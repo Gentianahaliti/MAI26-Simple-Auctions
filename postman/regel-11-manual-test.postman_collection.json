@@ -1,0 +1,111 @@
+{
+  "info": {
+    "name": "Regel 11 - Manuellt test (inloggning krävs för auktion)",
+    "description": "Regel 11: Inloggning krävs för att skapa auktion (annars 401).\n\nGÄLLER STARTVERSIONEN av koden (simple-auctions_startpoint), mot den nuvarande databasen med testdata från seed.sql.\n\nFÖRUTSÄTTNINGAR\n- Databasen är igång, och script.sql och seed.sql är körda.\n- API:et är igång på adressen i variabeln baseUrl.\n\nGÖR SÅ HÄR\n1. Skicka anropen ett i taget med Send, uppifrån och ned.\n2. Läs beskrivningen av varje anrop. Där står det förväntade resultatet.\n3. Jämför med svaret och anteckna faktiskt resultat och godkänt/underkänt.\n\nTestet är manuellt. Därför finns inga testskript: du bedömer själv svaren.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" },
+    { "key": "password", "value": "TestSecret1!" },
+    { "key": "futureTime", "value": "2030-01-01T12:00:00Z" }
+  ],
+  "item": [
+    {
+      "name": "1. Förberedelse: logga ut",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/login",
+        "description": "Loggar ut. Fungerar även om du redan är utloggad.\n\nFörväntat: 204 No Content."
+      }
+    },
+    {
+      "name": "2. Test 11.1: utloggad skapar auktion",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Regel 11 utloggad\",\n  \"endTime\": \"{{futureTime}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "Du är utloggad och försöker skapa en giltig auktion.\n\nFörväntat: 401 Unauthorized."
+      }
+    },
+    {
+      "name": "3. Test 11.2 (extra): utloggad med ogiltigt namn",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"\",\n  \"endTime\": \"{{futureTime}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "Du är utloggad och skickar dessutom ett tomt namn.\n\nFörväntat: 401 Unauthorized, inte 400.\n\nVarför: inloggningen ska kontrolleras före innehållet."
+      }
+    },
+    {
+      "name": "4. Test 11.3: ingen auktion har sparats",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "Listar alla auktioner. Startversionen visar både pågående och avslutade.\n\nFörväntat: 200 OK, och ingen auktion heter \"Regel 11 utloggad\"."
+      }
+    },
+    {
+      "name": "5. Förberedelse: logga in som Anna",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"seller.anna@example.test\",\n  \"password\": \"{{password}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auth/login",
+        "description": "Loggar in som Anna. Postman sparar cookien automatiskt.\n\nFörväntat: 200 OK, och user.id är 2.\n\nFår du 401 saknas testanvändarna. Kör då seed.sql."
+      }
+    },
+    {
+      "name": "6. Test 11.4: inloggad skapar auktion",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Regel 11 inloggad\",\n  \"endTime\": \"{{futureTime}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "Anna är inloggad och skapar samma sorts auktion.\n\nFörväntat: 201 Created.\n\nFår du 500: anteckna det som en avvikelse. Trolig orsak: startversionens kod sparar bara name, end_time och seller_id, men databasen kräver också vehicle_id, start_time och start_price.\n\nFör regel 11 är det viktiga att svaret inte är 401."
+      }
+    },
+    {
+      "name": "7. Förberedelse: logga ut igen",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/login",
+        "description": "Loggar ut. Fungerar även om du redan är utloggad.\n\nFörväntat: 204 No Content."
+      }
+    },
+    {
+      "name": "8. Test 11.5: skapa auktion efter utloggning",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Regel 11 efter utloggning\",\n  \"endTime\": \"{{futureTime}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "Anna har loggat ut. Den gamla inloggningen ska inte längre fungera.\n\nFörväntat: 401 Unauthorized."
+      }
+    }
+  ]
+}
