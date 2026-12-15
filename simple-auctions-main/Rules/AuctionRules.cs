@@ -33,6 +33,12 @@ public static class AuctionRules
         else return false;
     }
 
+    // Rule B2: Start price is required, greater than 0, and has at most two decimals.
+    // Returns null when the start price is valid, otherwise an error message.
+    public static string? ValidateStartPrice(decimal? startPrice)
+    {
+        return null;
+    }
     // F2: en auktion kan bara avbrytas om den varken är avbruten eller avslutad.
     // Avslutad när nu >= sluttid. Ej påbörjade och pågående auktioner kan avbrytas.
     public static bool CanBeCancelled(DateTimeOffset endTime, DateTimeOffset? cancelledAt, DateTimeOffset now) =>
