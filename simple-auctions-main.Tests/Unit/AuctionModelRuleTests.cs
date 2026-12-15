@@ -51,4 +51,16 @@ public class AuctionModelRuleTests
         // Assert: an error message means that the model is invalid
         Assert.NotNull(error);
     }
+
+    [Theory]
+    [InlineData("")]     // empty text
+    [InlineData("   ")]  // only spaces, empty after Trim
+    public void Model_Empty_IsInvalid(string model)
+    {
+        // Act
+        string? error = AuctionRules.ValidateModel(model);
+
+        // Assert
+        Assert.NotNull(error);
+    }
 }
