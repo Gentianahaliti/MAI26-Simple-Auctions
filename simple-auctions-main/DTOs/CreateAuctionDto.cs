@@ -4,4 +4,4 @@ namespace SimpleAuctions.DTOs;
 // and can be rejected by AuctionRules.ValidateStartPrice (rule B2).
 // Description is nullable (string?), so that a missing description becomes null
 // and can be rejected by AuctionRules.ValidateDescription (rule B1).
-public record CreateAuctionDto(string Name, DateTimeOffset EndTime, decimal? StartPrice, string? Description);
+public record CreateAuctionDto(string Name, DateTimeOffset? StartTime, DateTimeOffset EndTime, decimal? StartPrice, string? Description);
