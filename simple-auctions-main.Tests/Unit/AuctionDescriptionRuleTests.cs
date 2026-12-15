@@ -36,6 +36,20 @@ public class AuctionDescriptionRuleTests
         Assert.Null(error);
     }
 
+    [Fact]
+    public void Description_MaxLengthWithSpacesAround_IsValid()
+    {
+        // Arrange: 2000 characters, plus spaces before and after.
+        // The spaces are removed by Trim, so the length that counts is 2000.
+        string description = "  " + new string('a', 2000) + "  ";
+
+        // Act
+        string? error = AuctionRules.ValidateDescription(description);
+
+        // Assert
+        Assert.Null(error);
+    }
+
     // ---------- Missing or empty description ----------
 
     [Fact]

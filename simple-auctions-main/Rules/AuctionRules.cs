@@ -65,9 +65,10 @@ public static class AuctionRules
             return "Description is required.";
 
         // Trim removes spaces before and after, so they are not counted
+        string trimmedDescription = description.Trim();
         if (trimmedDescription.Length > DescriptionMaxLength)
             return $"Description must be at most {DescriptionMaxLength} characters.";
-            
+
         return null;
     }
     
