@@ -79,6 +79,12 @@ public static class AuctionEndpoints
             if (AuctionRules.ValidateName(data.Name) is not null
                 || !endTimeIsInFuture)
                 return Results.BadRequest(new { message = "Name (1–200 characters) and a future endTime are required." });
+
+            // Rule B2: start price is required, greater than 0, with at most two decimals
+            string? startPriceError = AuctionRules.ValidateStartPrice(data.StartPrice);
+            if (startPriceError is not null)
+                return Results.BadRequest(new { message = startPriceError });
+                
             var timeError = AuctionRules.ValidateTimes(data.StartTime, data.EndTime);
             if (timeError is not null)
                 return Results.BadRequest(new { message = timeError });
