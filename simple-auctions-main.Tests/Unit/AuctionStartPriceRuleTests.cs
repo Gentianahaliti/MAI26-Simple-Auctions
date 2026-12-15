@@ -53,4 +53,22 @@ public class AuctionStartPriceRuleTests
         // Assert: there should be an error message
         Assert.NotNull(error);
     }
+
+    // ---------- Start price is 0 or less ----------
+
+    [Theory]
+    [InlineData("0")]      // boundary: 0 is not greater than 0
+    [InlineData("-0.01")]  // just below 0
+    [InlineData("-1")]     // negative whole number
+    public void StartPrice_ZeroOrNegative_IsInvalid(string text)
+    {
+        // Arrange: convert the text to a decimal
+        decimal startPrice = decimal.Parse(text, CultureInfo.InvariantCulture);
+
+        // Act: ask the rule if the start price is valid
+        string? error = AuctionRules.ValidateStartPrice(startPrice);
+
+        // Assert: there should be an error message
+        Assert.NotNull(error);
+    }
 }

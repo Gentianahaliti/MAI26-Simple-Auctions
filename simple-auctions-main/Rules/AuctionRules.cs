@@ -41,6 +41,10 @@ public static class AuctionRules
         if (startPrice is null)
             return "Start price is required.";
 
+        // The start price is 0 or less
+        if (startPrice.Value <= 0)
+            return "Start price must be greater than 0.";
+            
         return null;
     }
     // F2: en auktion kan bara avbrytas om den varken är avbruten eller avslutad.
