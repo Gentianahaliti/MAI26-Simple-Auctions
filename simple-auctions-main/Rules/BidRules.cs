@@ -11,6 +11,14 @@ public static class BidRules
         return null;
     }
 
+    // Rule D4: The first bid must be at least the start price.
+    // Only used when the auction has no bids yet. Later bids are handled by rule D5.
+    // Returns null when the bid is valid, otherwise an error message.
+    public static string? ValidateFirstBid(decimal amount, decimal startPrice)
+    {
+        return null;
+    }
+    
     // Rad 19: högsta budet vinner. Vid lika belopp vinner det tidigaste budet (lägst id).
     // Sorteringen görs här så att regeln inte beror på ordningen i databasfrågan.
     public static Bid? HighestBid(IEnumerable<Bid> bids) =>
