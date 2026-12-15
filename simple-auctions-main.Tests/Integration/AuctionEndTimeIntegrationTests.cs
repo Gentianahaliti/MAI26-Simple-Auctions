@@ -157,7 +157,9 @@ public class AuctionEndTimeIntegrationTests
         MySqlConnectionStringBuilder settings = new MySqlConnectionStringBuilder(connectionString);
         if (settings.Server != "127.0.0.1" || settings.Port != 3307 || settings.Database != "simple_auctions")
             throw new InvalidOperationException("Tests only run against 127.0.0.1:3307/simple_auctions.");
-        return settings.ConnectionString;
+        return TestDatabaseConnection.GetConnectionString(
+            Environment.GetEnvironmentVariable("E1_TEST_CONNECTION_STRING"),
+            Environment.GetEnvironmentVariable("E1_ALLOW_REMOTE_TEST_DATABASE"));
     }
 
     // Saves a user directly in the database and returns the user's id
