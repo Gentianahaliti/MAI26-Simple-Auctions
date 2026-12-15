@@ -57,17 +57,12 @@ public class BidTieBreakIntegrationTests
         }
     }
 
-    private static string GetTestConnectionString()
-    {
-        string? connectionString = Environment.GetEnvironmentVariable("E1_TEST_CONNECTION_STRING");
-        if (string.IsNullOrWhiteSpace(connectionString))
-            throw new InvalidOperationException("Set E1_TEST_CONNECTION_STRING to the local test database.");
-
-        var settings = new MySqlConnectionStringBuilder(connectionString);
-        if (settings.Server != "127.0.0.1" || settings.Port != 3307 || settings.Database != "simple_auctions")
-            throw new InvalidOperationException("Tests only run against 127.0.0.1:3307/simple_auctions.");
-        return settings.ConnectionString;
-    }
+private static string GetTestConnectionString()
+{
+    return TestDatabaseConnection.GetConnectionString(
+        Environment.GetEnvironmentVariable("E1_TEST_CONNECTION_STRING"),
+        Environment.GetEnvironmentVariable("E1_ALLOW_REMOTE_TEST_DATABASE"));
+}
 
     private static async Task<int> InsertUserAsync(MySqlConnection connection, string email)
     {
