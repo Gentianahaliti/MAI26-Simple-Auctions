@@ -99,6 +99,11 @@ public static class AuctionEndpoints
             if (descriptionError is not null)
                 return Results.BadRequest(new { message = descriptionError });
 
+            // Rule B5: model is required, at most 100 characters after trim
+            string? modelError = AuctionRules.ValidateModel(data.Model);
+            if (modelError is not null)
+                return Results.BadRequest(new { message = modelError });
+
             var auction = await repository.Create(
                 data.Name.Trim(), data.StartTime!.Value, data.EndTime, data.StartPrice!.Value, sellerId.Value);
             return Results.Created($"/api/auctions/{auction.Id}", auction);
