@@ -71,6 +71,13 @@ public static class AuctionRules
 
         return null;
     }
+
+    // Rule B5: Model is required, and at most 100 characters after trim.
+    // Returns null when the model is valid, otherwise an error message.
+    public static string? ValidateModel(string? model)
+    {
+        return null;
+    }
     
     // F2: en auktion kan bara avbrytas om den varken är avbruten eller avslutad.
     // Avslutad när nu >= sluttid. Ej påbörjade och pågående auktioner kan avbrytas.

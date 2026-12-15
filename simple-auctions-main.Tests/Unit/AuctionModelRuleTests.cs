@@ -1,0 +1,39 @@
+using SimpleAuctions.Rules;
+
+namespace simple_auctions_main.Tests.Unit;
+
+/// <summary>
+/// Rule B5 (sheet "Regler", row 30) - unit tests, equivalence classes and boundary values:
+///
+///     Model is required (otherwise 400).
+///     Test cases from the sheet: missing; empty; max length and max length + 1
+///
+/// The max length is 100 characters, because the column vehicles.model is VARCHAR(100).
+/// Like the name (rule 12) and the description (rule B1), the model is trimmed first,
+/// so only spaces counts as empty.
+///
+/// Tests AuctionRules.ValidateModel directly, without HTTP or database.
+/// ValidateModel returns null when the model is valid, otherwise an error message.
+/// </summary>
+[Trait("Category", "Unit")]
+[Trait("Rule", "B5")]
+public class AuctionModelRuleTests
+{
+    // ---------- Valid models ----------
+
+    [Theory]
+    [InlineData(1)]    // lower boundary: the shortest allowed model
+    [InlineData(10)]   // a normal model name
+    [InlineData(100)]  // upper boundary: exactly the max length
+    public void Model_WithinMaxLength_IsValid(int length)
+    {
+        // Arrange: create a text with exactly "length" characters, e.g. "aaa" for length 3
+        string model = new string('a', length);
+
+        // Act: ask the rule if the model is valid
+        string? error = AuctionRules.ValidateModel(model);
+
+        // Assert: no error message means that the model is valid
+        Assert.Null(error);
+    }
+}
