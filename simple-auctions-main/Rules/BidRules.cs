@@ -18,7 +18,7 @@ public static class BidRules
         // The same user is both the bidder and the seller
         if (bidderId == sellerId)
             return "You cannot bid on your own auction.";
-            
+
         return null;
     }
 
@@ -54,7 +54,7 @@ public static class BidRules
         return null;
     }
 
-    // Rad 19: highest bid wins. Draw - the earliest bid wins (lowest id) 
+    // Rule 19: highest bid wins. Draw - the earliest bid wins (lowest id) 
     // Sorting is done here, so that the rule will not depend on the order of the query
     public static Bid? HighestBid(IEnumerable<Bid> bids) =>
         bids.OrderByDescending(bid => bid.Amount).ThenBy(bid => bid.Id).FirstOrDefault();
