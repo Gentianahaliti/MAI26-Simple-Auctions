@@ -25,11 +25,11 @@ namespace simple_auctions_main.Tests.Integration;
 ///     2. Try to create an auction with a missing, empty or too long model.
 ///     3. Check that the API answers 400, and that nothing was saved in the database.
 ///
-/// Name, end time, start price and description are valid in every request,
+/// Name, start time, end time, start price and description are valid in every request,
 /// so that only the model is tested.
 ///
 /// Requires the same test database as the other integration tests
-/// (E1_TEST_CONNECTION_STRING, 127.0.0.1:3307).
+/// (E1_TEST_CONNECTION_STRING).
 /// </summary>
 [Trait("Category", "Integration")]
 [Trait("Rule", "B5")]
@@ -59,7 +59,7 @@ public class AuctionModelIntegrationTests
             await LoginAsync(client, email);
 
             // The request has no model
-            var newAuction = new { name = auctionName, endTime = "2030-01-01T12:00:00Z", startPrice = 10000m, description = "Test vehicle" };
+            var newAuction = new { name = auctionName, startTime = "2029-12-01T12:00:00Z", endTime = "2030-01-01T12:00:00Z", startPrice = 10000m, description = "Test vehicle" };
 
             // Act: try to create the auction through the API
             using HttpResponseMessage response = await client.PostAsJsonAsync("/api/auctions", newAuction);
@@ -105,7 +105,7 @@ public class AuctionModelIntegrationTests
             await LoginAsync(client, email);
 
             // The request has an invalid model
-            var newAuction = new { name = auctionName, endTime = "2030-01-01T12:00:00Z", startPrice = 10000m, description = "Test vehicle", model = model };
+            var newAuction = new { name = auctionName, startTime = "2029-12-01T12:00:00Z", endTime = "2030-01-01T12:00:00Z", startPrice = 10000m, description = "Test vehicle", model = model };
 
             // Act: try to create the auction through the API
             using HttpResponseMessage response = await client.PostAsJsonAsync("/api/auctions", newAuction);
