@@ -47,7 +47,7 @@ public class AuctionRepository(IConfiguration configuration)
         return auctions;
     }
 
-    public async Task<List<Auction>> GetBySeller(int sellerId)
+    public virtual async Task<List<Auction>> GetBySeller(int sellerId)
     {
         await using var connection = new MySqlConnection(connectionString);
         await connection.OpenAsync();
@@ -68,7 +68,7 @@ public class AuctionRepository(IConfiguration configuration)
         return auctions;
     }
 
-    public async Task<List<Auction>> GetByBidder(int bidderId)
+    public virtual async Task<List<Auction>> GetByBidder(int bidderId)
     {
         await using var connection = new MySqlConnection(connectionString);
         await connection.OpenAsync();
