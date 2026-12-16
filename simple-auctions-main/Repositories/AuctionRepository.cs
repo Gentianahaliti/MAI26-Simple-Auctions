@@ -33,8 +33,10 @@ public class AuctionRepository(IConfiguration configuration)
         await connection.OpenAsync();
         await using var command = new MySqlCommand(
             $"""
-            SELECT a.id, a.name, a.start_time, a.end_time, a.seller_id, a.cancelled_at
+            SELECT a.id, a.name, a.start_time, a.end_time, a.seller_id, a.cancelled_at, vc.name AS category_name
             FROM auctions a
+            INNER JOIN vehicles v ON v.id = a.vehicle_id
+            INNER JOIN vehicle_categories vc ON vc.id = v.vehicle_category_id
             WHERE {statusFilter}
             ORDER BY {orderBy};
             """, connection);
@@ -50,7 +52,13 @@ public class AuctionRepository(IConfiguration configuration)
         await using var connection = new MySqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new MySqlCommand(
-            "SELECT id, name, start_time, end_time, seller_id, cancelled_at FROM auctions WHERE seller_id = @seller ORDER BY id;",
+            """
+            SELECT a.id, a.name, a.start_time, a.end_time, a.seller_id, a.cancelled_at, vc.name AS category_name
+            FROM auctions a
+            INNER JOIN vehicles v ON v.id = a.vehicle_id
+            INNER JOIN vehicle_categories vc ON vc.id = v.vehicle_category_id
+            WHERE a.seller_id = @seller ORDER BY a.id;
+            """,
             connection);
         command.Parameters.AddWithValue("@seller", sellerId);
         await using var reader = await command.ExecuteReaderAsync();
@@ -65,9 +73,11 @@ public class AuctionRepository(IConfiguration configuration)
         await using var connection = new MySqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new MySqlCommand("""
-            SELECT DISTINCT auctions.id, auctions.name, auctions.start_time, auctions.end_time, auctions.seller_id, auctions.cancelled_at
+            SELECT DISTINCT auctions.id, auctions.name, auctions.start_time, auctions.end_time, auctions.seller_id, auctions.cancelled_at, vc.name AS category_name
             FROM auctions
             INNER JOIN bids ON bids.auction_id = auctions.id
+            INNER JOIN vehicles v ON v.id = auctions.vehicle_id
+            INNER JOIN vehicle_categories vc ON vc.id = v.vehicle_category_id
             WHERE bids.buyer_id = @bidder
             ORDER BY auctions.id;
             """, connection);
@@ -86,7 +96,13 @@ public class AuctionRepository(IConfiguration configuration)
         await using var connection = new MySqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new MySqlCommand(
-            "SELECT id, name, start_time, end_time, seller_id, cancelled_at FROM auctions WHERE id = @id;", connection);
+            """
+            SELECT a.id, a.name, a.start_time, a.end_time, a.seller_id, a.cancelled_at, vc.name AS category_name
+            FROM auctions a
+            INNER JOIN vehicles v ON v.id = a.vehicle_id
+            INNER JOIN vehicle_categories vc ON vc.id = v.vehicle_category_id
+            WHERE a.id = @id;
+            """, connection);
         command.Parameters.AddWithValue("@id", id);
         await using var reader = await command.ExecuteReaderAsync();
         return await reader.ReadAsync() ? ReadAuction(reader) : null;
@@ -127,20 +143,46 @@ public class AuctionRepository(IConfiguration configuration)
         return CancelResult.Cancelled;
     }
 
-    public virtual async Task<Auction> Create(string name, DateTimeOffset startTime, DateTimeOffset endTime, decimal startPrice, int sellerId)
+    public virtual async Task<Auction> Create(
+        string name, DateTimeOffset startTime, DateTimeOffset endTime, decimal startPrice,
+        string brand, string model, string description, int year, string databaseCategory, int sellerId)
     {
         await using var connection = new MySqlConnection(connectionString);
         await connection.OpenAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        await using var categoryCommand = new MySqlCommand(
+            "SELECT id FROM vehicle_categories WHERE name = @category;", connection, transaction);
+        categoryCommand.Parameters.AddWithValue("@category", databaseCategory);
+        object? categoryId = await categoryCommand.ExecuteScalarAsync();
+        if (categoryId is null)
+            throw new InvalidOperationException($"Vehicle category '{databaseCategory}' is missing from the database.");
+
+        await using var vehicleCommand = new MySqlCommand("""
+            INSERT INTO vehicles (brand, model, description, year, vehicle_category_id)
+            VALUES (@brand, @model, @description, @year, @category);
+            """, connection, transaction);
+        vehicleCommand.Parameters.AddWithValue("@brand", brand);
+        vehicleCommand.Parameters.AddWithValue("@model", model);
+        vehicleCommand.Parameters.AddWithValue("@description", description);
+        vehicleCommand.Parameters.AddWithValue("@year", year);
+        vehicleCommand.Parameters.AddWithValue("@category", categoryId);
+        await vehicleCommand.ExecuteNonQueryAsync();
+
         await using var command = new MySqlCommand("""
-            INSERT INTO auctions (name, start_time, end_time, start_price, seller_id) VALUES (@name, @start, @end, @startPrice, @seller);
-            """, connection);
+            INSERT INTO auctions (name, vehicle_id, start_time, end_time, start_price, seller_id)
+            VALUES (@name, @vehicle, @start, @end, @startPrice, @seller);
+            """, connection, transaction);
         command.Parameters.AddWithValue("@name", name);
+        command.Parameters.AddWithValue("@vehicle", vehicleCommand.LastInsertedId);
         command.Parameters.AddWithValue("@start", startTime.UtcDateTime);
         command.Parameters.AddWithValue("@end", endTime.UtcDateTime);
         command.Parameters.AddWithValue("@startPrice", startPrice);
         command.Parameters.AddWithValue("@seller", sellerId);
         await command.ExecuteNonQueryAsync();
-        return new Auction(checked((int)command.LastInsertedId), name, startTime.ToUniversalTime(), endTime.ToUniversalTime(), sellerId);
+        int id = checked((int)command.LastInsertedId);
+        await transaction.CommitAsync();
+        return new Auction(id, name, startTime.ToUniversalTime(), endTime.ToUniversalTime(),
+            sellerId, null, VehicleCategoryRules.GetApiCategory(databaseCategory));
     }
 
     private static Auction ReadAuction(MySqlDataReader reader) => new(
@@ -151,6 +193,7 @@ public class AuctionRepository(IConfiguration configuration)
     reader.GetInt32("seller_id"),
     reader.IsDBNull(reader.GetOrdinal("cancelled_at"))
         ? null
-        : new DateTimeOffset(DateTime.SpecifyKind(reader.GetDateTime("cancelled_at"), DateTimeKind.Utc)));
+        : new DateTimeOffset(DateTime.SpecifyKind(reader.GetDateTime("cancelled_at"), DateTimeKind.Utc)),
+    VehicleCategoryRules.GetApiCategory(reader.GetString("category_name")));
 }
 public enum CancelResult { Cancelled, NotFound, NotCancellable }

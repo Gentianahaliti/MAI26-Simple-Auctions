@@ -1,7 +1,7 @@
 # Simple Auctions
 
 Kursprojekt för *Test, integration, leverans* — ett API för en engelsk
-(stigande) auktion på fordon: bilar, yrkesfordon och sportbilar. Användare
+(stigande) auktion på fordon: bilar, yrkesfordon, sportbilar och personbilar. Användare
 registrerar sig, loggar in, auktionerar ut fordon, lägger bud och admin kan
 avbryta auktioner.
 
@@ -37,7 +37,7 @@ Alla kommandon i avsnittet körs i mappen `simple-auctions-main/`.
 
    Skriptet är **idempotent och icke-destruktiv** (säkert att köra om;
    befintlig data bevaras). Det skapar databasen `simple_auctions` (5
-   tabeller), 3 fordonskategorier samt två databaskonton:
+   tabeller), 4 fordonskategorier samt två databaskonton:
 
    - `auctionadmin` – underhåll (schema, index, seed-data). Platshållarlösenord: `BytMigAdmin1!`
    - `auctionuser` – API:ets konto med minsta privilegier (endast SELECT/INSERT/UPDATE/DELETE). Platshållarlösenord: `BytMigApp1!`
@@ -48,6 +48,16 @@ Alla kommandon i avsnittet körs i mappen `simple-auctions-main/`.
    ALTER USER 'auctionuser'@'localhost' IDENTIFIED BY '<nytt-losenord>';
    ALTER USER 'auctionuser'@'%' IDENTIFIED BY '<nytt-losenord>';
    ```
+
+   På en befintlig databas, kör i stället B3-migrationen med databasen
+   vald i MySQL-klienten innan den nya API-versionen startas:
+
+   ```
+   mysql -u <anvandare> -p <databas> < Database/migrations/20261205_b3_personbil_category.sql
+   ```
+
+   `script.sql` uppdaterar inte befintliga tabellers kolumner. Migrationen
+   bevarar befintliga minimipriser, även ett eventuellt pris för personbil.
 
 3. (Valfritt) Ladda känd testdata – se avsnittet *Testdata (seed)*:
 
@@ -126,7 +136,7 @@ Fem tabeller i databasen `simple_auctions` (InnoDB, utf8mb4):
 | Tabell | Kolumner | Noteringar |
 |---|---|---|
 | `users` | `id`, `email` (UNIQUE), `first_name`, `last_name`, `password_hash`, `is_admin`, `created_at` | `is_admin` sätts via seed/direkt DB-arbete – **aldrig via API:et** |
-| `vehicle_categories` | `id`, `name` (UNIQUE), `min_start_price` | 3 kategorier i `script.sql`: bilar (10 000), yrkesfordon (25 000), sportbilar (50 000) |
+| `vehicle_categories` | `id`, `name` (UNIQUE), `min_start_price` | bilar (10 000), yrkesfordon (25 000), sportbilar (50 000), personbil (inget konfigurerat minimipris) |
 | `vehicles` | `id`, `brand`, `model`, `description`, `year`, `vehicle_category_id` (FK) | CHECK `year 1900–2100` |
 | `auctions` | `id`, `name`, `vehicle_id` (UNIQUE FK), `start_time`, `end_time`, `start_price`, `seller_id` (FK), `cancelled_at`, `created_at` | Ett fordon = en auktion; CHECK `end_time > start_time`, `start_price ≥ 0`; index på tider och säljare |
 | `bids` | `id`, `amount`, `time`, `buyer_id` (FK), `auction_id` (FK) | CHECK `amount > 0`; index för budhistorik |
@@ -152,6 +162,9 @@ data) och `auctionuser` (API:t: endast dataoperationer), skapade för både
 - Beskrivning krävs, högst 2000 tecken efter trim
 - Modell krävs, högst 100 tecken efter trim
 - Årgång mellan 1900 och nästa år
+- Kategori krävs: `Bilar`, `Yrkesfordon`, `Sportbil` eller `Personbil`.
+  De är separata val även om fordonsgrupperna överlappar.
+- Fordonets märke krävs, högst 100 tecken efter trim
 - Nuvarande pris = högsta bud (null utan bud); vinnare = högst bud, visas bara när auktionen är `ended`
 - Avbrytning: endast om ej redan avslutad eller avbruten – i transaktion med radlås (`FOR UPDATE`)
 
@@ -207,10 +220,17 @@ Skapa auktion:
   "endTime": "2026-12-30T08:00:00Z",
   "startPrice": 10000,
   "description": "Välbevarad stationvagn, servicehistorik från ny",
+  "brand": "Volvo",
   "model": "V70",
-  "year": 2018
+  "year": 2018,
+  "category": "Personbil"
 }
 ```
+
+För manuell kontroll av B3, logga in och skicka exemplet till
+`POST /api/auctions`: prova alla fyra kategorierna (201), en okänd
+kategori (400) och utan `category` (400). Använd en testdatabas eftersom
+giltiga anrop skapar auktioner och fordon.
 
 Lägg bud:
 
@@ -283,15 +303,9 @@ några sekunder att svara på den första requesten efter inaktivitet).
 
 ## Kända avvikelser och avgränsningar
 
-- **Auktionsskapande (känd P0-brist):** `AuctionRepository.Create` skriver
-  inte `vehicle_id` (NOT NULL i `auctions`), så `POST /api/auctions` ger 500
-  mot en databas upprättad ur `script.sql`. `description`, `model` och `year`
-  valideras men sparas inte (de hör hemma i `vehicles`). Fixalternativ: (A)
-  skapa fordonet i samma transaktion som auktionen, eller (B) förenkla
-  schemat så att fälten ligger direkt på `auctions`.
 - Login svarar 200 med användarobjektet (spec-arket anger 204) –
   dokumenterad avvikelse.
-- **Ej implementerade regler:** kategori via API:t (B3), minimistartpris per
+- **Ej implementerade regler:** minimistartpris per
   kategori (B7), minsta budhöjning (D5/D7) och bud i transaktion med radlås
   (D6).
 - **Avgränsningar (medvetna):** ingen uppdatering/radering av auktioner eller

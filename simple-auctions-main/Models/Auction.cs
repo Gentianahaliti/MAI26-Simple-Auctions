@@ -6,4 +6,5 @@ public record Auction(
     DateTimeOffset StartTime,
     DateTimeOffset EndTime,
     int SellerId,
-    DateTimeOffset? CancelledAt = null);
+    DateTimeOffset? CancelledAt = null,
+    string? Category = null);
