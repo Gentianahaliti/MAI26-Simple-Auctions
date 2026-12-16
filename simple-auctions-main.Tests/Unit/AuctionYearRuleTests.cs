@@ -58,4 +58,19 @@ public class AuctionYearRuleTests
     }
 
     // ---------- Year outside the range ----------
+
+    [Theory]
+    [InlineData(1899)]  // min - 1
+    [InlineData(2028)]  // max + 1 (the year after next year)
+    public void Year_OutsideRange_IsInvalid(int year)
+    {
+        // Act
+        string? error = AuctionRules.ValidateYear(year, Now);
+
+        // Assert
+        Assert.NotNull(error);
+    }
+
+    // ---------- The max follows the date ----------
+
 }

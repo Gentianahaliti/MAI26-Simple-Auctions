@@ -91,6 +91,9 @@ public static class AuctionRules
         return null;
     }
 
+    // Rule B6: the lowest allowed year. The highest allowed year is next year (see ValidateYear).
+    public const int YearMin = 1900;
+
     // Rule B6: Year is required and must be between 1900 and next year.
     // New model years are sold the year before, so next year is allowed.
     // "now" is a parameter, so that the tests can use a fixed date.
@@ -100,6 +103,10 @@ public static class AuctionRules
         // The year is missing
         if (year is null)
             return "Year is required.";
+
+        // The year is before the min or after the max. Both boundaries are allowed.
+        if (year.Value < YearMin || year.Value > yearMax)
+            return $"Year must be between {YearMin} and {yearMax}.";
             
         return null;
     }
