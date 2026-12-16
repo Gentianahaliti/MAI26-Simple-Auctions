@@ -15,9 +15,13 @@ public static class BidRules
     // Returns null when the bid is allowed, otherwise an error message.
     public static string? ValidateBidderIsNotSeller(int bidderId, int sellerId)
     {
+        // The same user is both the bidder and the seller
+        if (bidderId == sellerId)
+            return "You cannot bid on your own auction.";
+            
         return null;
     }
-    
+
     // Rule D2: Bids can only be placed on active auctions (start_time <= now < end_time and not cancelled).
     // Returns null when the auction is active, otherwise an error message.
     public static string? ValidateAuctionIsActive(
