@@ -14,6 +14,7 @@ using SimpleAuctions.Endpoints;
 using SimpleAuctions.Models;
 using SimpleAuctions.Repositories;
 using SimpleAuctions.Rules;
+using simple_auctions_main.Tests.Integration;
 
 namespace simple_auctions_main.Tests;
 
@@ -48,7 +49,6 @@ public class AuctionEndpointsTests
         string apiCategory)
     {
         string connectionString = GetTestConnectionString();
-        await VerifyTestDatabaseAsync(connectionString);
 
         string prefix = $"b3-{Guid.NewGuid():N}";
         await using var connection = new MySqlConnection(connectionString);
@@ -91,6 +91,7 @@ public class AuctionEndpointsTests
                 """, connection);
             verifyCommand.Parameters.AddWithValue("@auction", auction.Id);
             await using var reader = await verifyCommand.ExecuteReaderAsync();
+
             Assert.True(await reader.ReadAsync());
             Assert.Equal(databaseCategory, reader.GetString("name"));
             Assert.Equal($"{prefix}-brand", reader.GetString("brand"));
@@ -110,7 +111,6 @@ public class AuctionEndpointsTests
     public async Task CreateAuctionKeepsBilarAndPersonbilDistinctAndReturnsBothCategories()
     {
         string connectionString = GetTestConnectionString();
-        await VerifyTestDatabaseAsync(connectionString);
 
         string prefix = $"b3-distinct-{Guid.NewGuid():N}";
         await using var connection = new MySqlConnection(connectionString);
@@ -125,6 +125,7 @@ public class AuctionEndpointsTests
 
             Auction bilar = await CreateAuctionAsync(client, prefix, "Bilar");
             Auction personbil = await CreateAuctionAsync(client, prefix, "Personbil");
+
             Assert.Equal("Bilar", bilar.Category);
             Assert.Equal("Personbil", personbil.Category);
             Assert.Equal(sellerId, bilar.SellerId);
@@ -138,20 +139,29 @@ public class AuctionEndpointsTests
                 "SELECT min_start_price FROM vehicle_categories WHERE id = @category;",
                 connection);
             priceCommand.Parameters.AddWithValue("@category", personbilCategoryId);
-            Assert.Equal(DBNull.Value, await priceCommand.ExecuteScalarAsync());
+
+            Assert.Equal(10000m, Convert.ToDecimal(await priceCommand.ExecuteScalarAsync()));
 
             using var listResponse = await client.GetAsync("/api/auctions");
             Assert.Equal(HttpStatusCode.OK, listResponse.StatusCode);
-            List<Auction>? auctions = await listResponse.Content.ReadFromJsonAsync<List<Auction>>();
+
+            List<Auction>? auctions =
+                await listResponse.Content.ReadFromJsonAsync<List<Auction>>();
             Assert.NotNull(auctions);
-            Assert.Equal("Bilar", Assert.Single(auctions, auction => auction.Id == bilar.Id).Category);
-            Assert.Equal("Personbil", Assert.Single(auctions, auction => auction.Id == personbil.Id).Category);
+
+            Assert.Equal("Bilar",
+                Assert.Single(auctions, auction => auction.Id == bilar.Id).Category);
+            Assert.Equal("Personbil",
+                Assert.Single(auctions, auction => auction.Id == personbil.Id).Category);
 
             using var detailResponse = await client.GetAsync($"/api/auctions/{personbil.Id}");
             Assert.Equal(HttpStatusCode.OK, detailResponse.StatusCode);
+
             using JsonDocument detail = await JsonDocument.ParseAsync(
                 await detailResponse.Content.ReadAsStreamAsync());
-            Assert.Equal("Personbil", detail.RootElement.GetProperty("category").GetString());
+
+            Assert.Equal("Personbil",
+                detail.RootElement.GetProperty("category").GetString());
         }
         finally
         {
@@ -165,9 +175,11 @@ public class AuctionEndpointsTests
         await using var app = await StartApiAsync(
             UnusedConnectionString,
             authenticatedUserId: 1);
+
         using var client = CreateClient(app);
         Dictionary<string, object?> request = CreateAuctionRequest("invalid-category");
         request["category"] = "boats";
+
         using var response = await client.PostAsJsonAsync("/api/auctions", request);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -182,6 +194,7 @@ public class AuctionEndpointsTests
         await using var app = await StartApiAsync(
             UnusedConnectionString,
             authenticatedUserId: 1);
+
         using var client = CreateClient(app);
         using var response = await client.PostAsJsonAsync(
             "/api/auctions",
@@ -193,40 +206,31 @@ public class AuctionEndpointsTests
 
     private static string GetTestConnectionString()
     {
-        string? connectionString = Environment.GetEnvironmentVariable("E1_TEST_CONNECTION_STRING");
-        if (string.IsNullOrWhiteSpace(connectionString))
-            throw new InvalidOperationException("Set E1_TEST_CONNECTION_STRING to the local E1 test database.");
+        string? connectionString =
+            Environment.GetEnvironmentVariable("E1_TEST_CONNECTION_STRING");
 
-        var settings = new MySqlConnectionStringBuilder(connectionString);
-        if (settings.Server != "127.0.0.1" || settings.Port != 3307 || settings.Database != "simple_auctions")
-            throw new InvalidOperationException("E3 tests only run against 127.0.0.1:3307/simple_auctions.");
+        string? allowRemote =
+            Environment.GetEnvironmentVariable("E1_ALLOW_REMOTE_TEST_DATABASE");
 
-        return settings.ConnectionString;
+        return TestDatabaseConnection.GetConnectionString(connectionString, allowRemote);
     }
 
-    private static async Task VerifyTestDatabaseAsync(string connectionString)
-    {
-        await using var connection = new MySqlConnection(connectionString);
-        await connection.OpenAsync();
-        await using var command = new MySqlCommand("SELECT DATABASE(), @@port;", connection);
-        await using var reader = await command.ExecuteReaderAsync();
-
-        if (!await reader.ReadAsync()
-            || reader.GetString(0) != "simple_auctions"
-            || Convert.ToInt32(reader.GetValue(1)) != 3306)
-            throw new InvalidOperationException("The E3 test connection did not reach the local test database.");
-    }
-
-    private static async Task<int> InsertUserAsync(MySqlConnection connection, string email)
+    private static async Task<int> InsertUserAsync(
+        MySqlConnection connection,
+        string email)
     {
         var user = new User(0, email, "");
-        string passwordHash = new PasswordHasher<User>().HashPassword(user, TestPassword);
+        string passwordHash =
+            new PasswordHasher<User>().HashPassword(user, TestPassword);
+
         await using var command = new MySqlCommand("""
             INSERT INTO users (email, first_name, last_name, password_hash)
             VALUES (@email, 'E3', 'Test', @password);
             """, connection);
+
         command.Parameters.AddWithValue("@email", email);
         command.Parameters.AddWithValue("@password", passwordHash);
+
         await command.ExecuteNonQueryAsync();
         return checked((int)command.LastInsertedId);
     }
@@ -241,8 +245,10 @@ public class AuctionEndpointsTests
             INNER JOIN vehicles v ON v.id = a.vehicle_id
             WHERE a.id = @auction;
             """, connection);
+
         command.Parameters.AddWithValue("@auction", auctionId);
         object? result = await command.ExecuteScalarAsync();
+
         return result is null
             ? throw new InvalidOperationException($"Auction {auctionId} was not found.")
             : Convert.ToInt32(result);
@@ -256,15 +262,18 @@ public class AuctionEndpointsTests
         {
             EnvironmentName = "Development"
         });
+
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["ConnectionStrings:AuctionDatabase"] = connectionString
         });
+
         builder.Services.AddScoped<UserRepository>();
         builder.Services.AddScoped<AuctionRepository>();
         builder.Services.AddScoped<BidRepository>();
         builder.Services.AddDistributedMemoryCache();
+
         builder.Services.AddSession(options =>
         {
             options.Cookie.Name = "SimpleAuctions.Session";
@@ -273,10 +282,12 @@ public class AuctionEndpointsTests
             options.Cookie.SameSite = SameSiteMode.Strict;
             options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
         });
+
         builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 
         var app = builder.Build();
         app.UseSession();
+
         if (authenticatedUserId is int userId)
         {
             app.Use(async (context, next) =>
@@ -285,8 +296,10 @@ public class AuctionEndpointsTests
                 await next();
             });
         }
+
         app.MapAuthEndpoints();
         app.MapAuctionEndpoints();
+
         await app.StartAsync();
         return app;
     }
@@ -307,6 +320,7 @@ public class AuctionEndpointsTests
     {
         Dictionary<string, string>? body =
             await response.Content.ReadFromJsonAsync<Dictionary<string, string>>();
+
         return body is not null && body.TryGetValue("message", out string? message)
             ? message
             : null;
@@ -317,7 +331,9 @@ public class AuctionEndpointsTests
         string address = app.Services.GetRequiredService<IServer>()
             .Features.Get<IServerAddressesFeature>()?.Addresses.Single()
             ?? throw new InvalidOperationException("The test API did not start.");
-        return new HttpClient(new HttpClientHandler { CookieContainer = new CookieContainer() })
+
+        return new HttpClient(
+            new HttpClientHandler { CookieContainer = new CookieContainer() })
         {
             BaseAddress = new Uri(address)
         };
@@ -330,6 +346,7 @@ public class AuctionEndpointsTests
             email,
             password = TestPassword
         });
+
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
@@ -339,6 +356,7 @@ public class AuctionEndpointsTests
         string category)
     {
         DateTimeOffset now = DateTimeOffset.UtcNow;
+
         using var response = await client.PostAsJsonAsync("/api/auctions", new
         {
             name = $"{prefix}-{category}",
@@ -351,12 +369,18 @@ public class AuctionEndpointsTests
             year = 2020,
             category
         });
+
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+
         Auction? auction = await response.Content.ReadFromJsonAsync<Auction>();
-        return auction ?? throw new InvalidOperationException("The created auction response was empty.");
+
+        return auction
+            ?? throw new InvalidOperationException("The created auction response was empty.");
     }
 
-    private static async Task DeleteTestDataAsync(MySqlConnection connection, string prefix)
+    private static async Task DeleteTestDataAsync(
+        MySqlConnection connection,
+        string prefix)
     {
         string[] statements =
         [

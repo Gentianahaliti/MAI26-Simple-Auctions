@@ -57,10 +57,10 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS vehicle_categories (
     id              INT AUTO_INCREMENT PRIMARY KEY,
     name            VARCHAR(50)   NOT NULL,
-    min_start_price DECIMAL(12,2) NULL,
+    min_start_price DECIMAL(12,2) NOT NULL,
     CONSTRAINT uq_vehicle_categories_name UNIQUE (name),
     CONSTRAINT ck_vehicle_categories_min
-        CHECK (min_start_price IS NULL OR min_start_price > 0)
+        CHECK (min_start_price > 0)
 ) ENGINE=InnoDB;
 
 -- Kategori-seed är idempotent: saknade kategorier läggs till,
@@ -74,7 +74,7 @@ ON DUPLICATE KEY UPDATE min_start_price = VALUES(min_start_price);
 -- Personbil är en separat kategori. Behåll ett eventuellt redan
 -- konfigurerat pris; B3 lämnar det NULL på nya installationer.
 INSERT INTO vehicle_categories (name, min_start_price) VALUES
-    ('personbil', NULL)
+    ('personbil', 10000.00)
 ON DUPLICATE KEY UPDATE name = VALUES(name);
 
 -- -------------------------------------------------------------

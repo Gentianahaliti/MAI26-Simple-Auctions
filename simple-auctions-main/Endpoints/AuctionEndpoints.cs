@@ -19,8 +19,13 @@ public static class AuctionEndpoints
             var highest = history.FirstOrDefault();
             return Results.Ok(new
             {
-                auction.Id, auction.Name, auction.EndTime, auction.SellerId, auction.Category,
-                ended, currentPrice = highest?.Amount,
+                auction.Id,
+                auction.Name,
+                auction.EndTime,
+                auction.SellerId,
+                auction.Category,
+                ended,
+                currentPrice = highest?.Amount,
                 winnerId = ended ? highest?.BuyerId : null,
                 bids = history
             });
@@ -43,7 +48,7 @@ public static class AuctionEndpoints
                 || data.StartTime.Value.Year < 1000
                 || data.EndTime.Value <= DateTimeOffset.UtcNow || data.EndTime.Value.Year < 1000
                 || data.StartTime.Value >= data.EndTime.Value
-                || data.StartPrice is null || data.StartPrice.Value < 0
+                || data.StartPrice is null || data.StartPrice.Value <= 0
                 || string.IsNullOrWhiteSpace(data.Brand) || data.Brand.Trim().Length > 100
                 || string.IsNullOrWhiteSpace(data.Model) || data.Model.Trim().Length > 100
                 || string.IsNullOrWhiteSpace(data.Description) || data.Description.Trim().Length > 2000
