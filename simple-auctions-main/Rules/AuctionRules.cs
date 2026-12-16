@@ -103,11 +103,14 @@ public static class AuctionRules
         // The year is missing
         if (year is null)
             return "Year is required.";
+            
+        // The highest allowed year is next year, e.g. 2027 when it is 2026
+        int yearMax = now.Year + 1;
 
         // The year is before the min or after the max. Both boundaries are allowed.
         if (year.Value < YearMin || year.Value > yearMax)
             return $"Year must be between {YearMin} and {yearMax}.";
-            
+
         return null;
     }
 
