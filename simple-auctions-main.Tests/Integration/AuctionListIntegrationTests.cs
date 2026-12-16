@@ -16,6 +16,7 @@ using SimpleAuctions.Repositories;
 namespace simple_auctions_main.Tests.Integration;
 
 [Trait("Category", "Integration")]
+[Collection(DatabaseTestCollection.Name)]
 public class AuctionListIntegrationTests
 {
     private const string TestPassword = "E3-Test-Password-123!";

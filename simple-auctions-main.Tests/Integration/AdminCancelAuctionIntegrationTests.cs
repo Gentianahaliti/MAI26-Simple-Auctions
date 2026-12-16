@@ -17,6 +17,7 @@ namespace simple_auctions_main.Tests.Integration;
 
 // F1 (integrationstest): bara admin får avbryta en auktion.
 // Kräver samma testdatabas som övriga integrationstester (E1_TEST_CONNECTION_STRING, 127.0.0.1:3307).
+[Collection(DatabaseTestCollection.Name)]
 public class AdminCancelAuctionIntegrationTests
 {
     private const string TestPassword = "Cancel-Test-Password-123!";
