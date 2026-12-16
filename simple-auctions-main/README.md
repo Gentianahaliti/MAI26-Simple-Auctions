@@ -281,9 +281,10 @@ dotnet test
 **`ci.yml`** – körs vid PR mot `dev` och push till `dev`:
 
 1. Bygg (.NET 10)
-2. `dotnet test` – enhets-, integrations- och API-tester mot en isolerad
-   MySQL-container per CI-körning. Databastestklasserna körs i samma
-   xUnit-collection för att undvika samtidiga städningar.
+2. `dotnet test` – enhets-, integrations- och API-tester mot databasen som
+   anges i GitHub-secretet `MYSQL_CONNECTION_STRING`. Databastestklasserna
+   körs i samma xUnit-collection för att minska samtidiga städningar, och
+   CI-jobb med samma concurrency-grupp körs inte samtidigt.
 3. Startar API:et lokalt och kör huvud-Postman-samlingen med Newman
 4. Sparar testresultat som TRX-artifakt (bevaras 7 dagar)
 5. CodeQL-statisk analys (separat jobb)
