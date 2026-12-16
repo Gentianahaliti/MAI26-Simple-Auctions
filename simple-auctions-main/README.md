@@ -256,6 +256,9 @@ driftsatta API:et.
 Djupare manuell regeltestning finns i de manuella samlingarna:
 `rule-10..15-manual-test` (auktionsregler), `a1-admin-flag`,
 `f1-admin-cancel` och `f2-cancel-open-auctions`.
+För B3 och E1–E4 finns `b3-category-manual-test` och
+`e1-e4-manual-test`. Följ instruktionerna i samlingarna och använd endast
+en isolerad lokal testdatabas: seed-skriptet raderar befintlig testdata.
 
 ## Automatiserade tester
 
