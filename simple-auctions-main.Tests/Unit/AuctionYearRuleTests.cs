@@ -41,4 +41,21 @@ public class AuctionYearRuleTests
         // Assert: no error message means that the year is valid
         Assert.Null(error);
     }
+
+    // ---------- Missing year ----------
+
+    [Fact]
+    public void Year_Missing_IsInvalid()
+    {
+        // Arrange: null means that the year was not sent at all
+        int? year = null;
+
+        // Act
+        string? error = AuctionRules.ValidateYear(year, Now);
+
+        // Assert: an error message means that the year is invalid
+        Assert.NotNull(error);
+    }
+
+    // ---------- Year outside the range ----------
 }

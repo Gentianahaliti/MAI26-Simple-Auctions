@@ -97,9 +97,13 @@ public static class AuctionRules
     // Returns null when the year is valid, otherwise an error message.
     public static string? ValidateYear(int? year, DateTimeOffset now)
     {
+        // The year is missing
+        if (year is null)
+            return "Year is required.";
+            
         return null;
     }
-    
+
     // F2: en auktion kan bara avbrytas om den varken är avbruten eller avslutad.
     // Avslutad när nu >= sluttid. Ej påbörjade och pågående auktioner kan avbrytas.
     public static bool CanBeCancelled(DateTimeOffset endTime, DateTimeOffset? cancelledAt, DateTimeOffset now) =>
