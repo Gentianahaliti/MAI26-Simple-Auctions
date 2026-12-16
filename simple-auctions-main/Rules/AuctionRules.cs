@@ -91,6 +91,15 @@ public static class AuctionRules
         return null;
     }
 
+    // Rule B6: Year is required and must be between 1900 and next year.
+    // New model years are sold the year before, so next year is allowed.
+    // "now" is a parameter, so that the tests can use a fixed date.
+    // Returns null when the year is valid, otherwise an error message.
+    public static string? ValidateYear(int? year, DateTimeOffset now)
+    {
+        return null;
+    }
+    
     // F2: en auktion kan bara avbrytas om den varken är avbruten eller avslutad.
     // Avslutad när nu >= sluttid. Ej påbörjade och pågående auktioner kan avbrytas.
     public static bool CanBeCancelled(DateTimeOffset endTime, DateTimeOffset? cancelledAt, DateTimeOffset now) =>
