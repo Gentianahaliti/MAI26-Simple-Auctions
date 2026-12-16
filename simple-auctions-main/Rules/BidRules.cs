@@ -11,6 +11,17 @@ public static class BidRules
         return null;
     }
 
+    // Rule D3: The seller is not allowed to bid on their own auction.
+    // Returns null when the bid is allowed, otherwise an error message.
+    public static string? ValidateBidderIsNotSeller(int bidderId, int sellerId)
+    {
+        // The same user is both the bidder and the seller
+        if (bidderId == sellerId)
+            return "You cannot bid on your own auction.";
+
+        return null;
+    }
+
     // Rule D2: Bids can only be placed on active auctions (start_time <= now < end_time and not cancelled).
     // Returns null when the auction is active, otherwise an error message.
     public static string? ValidateAuctionIsActive(
@@ -43,7 +54,7 @@ public static class BidRules
         return null;
     }
 
-    // Rad 19: highest bid wins. Draw - the earliest bid wins (lowest id) 
+    // Rule 19: highest bid wins. Draw - the earliest bid wins (lowest id) 
     // Sorting is done here, so that the rule will not depend on the order of the query
     public static Bid? HighestBid(IEnumerable<Bid> bids) =>
         bids.OrderByDescending(bid => bid.Amount).ThenBy(bid => bid.Id).FirstOrDefault();
