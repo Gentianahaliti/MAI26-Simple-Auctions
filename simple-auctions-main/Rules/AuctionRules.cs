@@ -91,6 +91,29 @@ public static class AuctionRules
         return null;
     }
 
+    // Rule B6: the lowest allowed year. The highest allowed year is next year (see ValidateYear).
+    public const int YearMin = 1900;
+
+    // Rule B6: Year is required and must be between 1900 and next year.
+    // New model years are sold the year before, so next year is allowed.
+    // "now" is a parameter, so that the tests can use a fixed date.
+    // Returns null when the year is valid, otherwise an error message.
+    public static string? ValidateYear(int? year, DateTimeOffset now)
+    {
+        // The year is missing
+        if (year is null)
+            return "Year is required.";
+            
+        // The highest allowed year is next year, e.g. 2027 when it is 2026
+        int yearMax = now.Year + 1;
+
+        // The year is before the min or after the max. Both boundaries are allowed.
+        if (year.Value < YearMin || year.Value > yearMax)
+            return $"Year must be between {YearMin} and {yearMax}.";
+
+        return null;
+    }
+
     // F2: en auktion kan bara avbrytas om den varken är avbruten eller avslutad.
     // Avslutad när nu >= sluttid. Ej påbörjade och pågående auktioner kan avbrytas.
     public static bool CanBeCancelled(DateTimeOffset endTime, DateTimeOffset? cancelledAt, DateTimeOffset now) =>
