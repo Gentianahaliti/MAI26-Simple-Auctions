@@ -104,6 +104,11 @@ public static class AuctionEndpoints
             if (modelError is not null)
                 return Results.BadRequest(new { message = modelError });
 
+            // Rule B6: year is required and must be between 1900 and next year
+            string? yearError = AuctionRules.ValidateYear(data.Year, now);
+            if (yearError is not null)
+                return Results.BadRequest(new { message = yearError });
+
             var auction = await repository.Create(
                 data.Name.Trim(), data.StartTime!.Value, data.EndTime, data.StartPrice!.Value, sellerId.Value);
             return Results.Created($"/api/auctions/{auction.Id}", auction);
