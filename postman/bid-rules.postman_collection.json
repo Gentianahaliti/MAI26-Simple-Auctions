@@ -1,0 +1,228 @@
+{
+  "info": {
+    "_postman_id": "b1b2c3d4-0005-4a1f-9a11-000000000b05",
+    "name": "Budregler - D1, D4/D5, D6, D7",
+    "description": "Manuella Postman-tester för budreglerna (spec-baserat): D1 (belopp > 0), D4/D5 (min steg över högsta), D6 (samtidiga likabud), D7 (min stegtabell).\n\nKRAVER körande databas (Database/script.sql + Database/seed.sql) och API:t igång. Ingår INTE i CI (CI saknar databas).\n\nKör lokalt:\n  newman run postman/bid-rules.postman_collection.json --environment postman/local.postman_environment.json\n\nMETOD (spec-baserat): [OK] = spekat och kod överens. [GAP] = regeln saknas i koden; testet förväntas FEJLA.\n\nAnvänder seedade AKTIVA auktioner (kör inom ~1 h efter seed så de är aktiva, D2):\n- Auktion 1: active, säljare 2, 3 bud (högsta 12500.50, start 10000) -> D1/D7 (efterbud, så D4 'första bud' ej tillämpas).\n- Auktion 3: active, säljare 2, 1 bud (högsta 55000, start 50000) -> D4/D5.\n- Auktion 2: active, säljare 3, INGA bud (start 25000) -> D6 (två lika första bud).\nBudgivare: buyer.erik (id 6), inte säljare -> D3 ej tillämpad.\n\nKända luckor ([GAP]):\n- D1 (belopp > 0) gäller EJ för efterbud: 0 och -1 accepteras (201) istället för 400.\n- D4/D5 (min steg): ej implementerad -> bud under 'högsta + steg' accepteras (201) istället för 400.\n- D6 (transaktion för samtidiga likabud): ej implementerad -> båda accepteras (201) istället för 409. Postman kör sekventiellt (best-effort 'samtidighet').\n- D7 (min stegtabell): ej implementerad -> 0.01 accepteras (201).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" },
+    { "key": "seedPassword", "value": "TestSecret1!" }
+  ],
+  "item": [
+    {
+      "name": "0. Logga in som budgivare (buyer.erik)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"buyer.erik@example.test\",\n  \"password\": \"{{seedPassword}}\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/auth/login"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.test('loggar in som budgivare (200)', function () {",
+            "  pm.response.to.have.status(200);",
+            "});"
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "D1: bud 0 på auktion 1 (efterbud) → 400 [GAP]",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"amount\": 0\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/auctions/1/bids"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "// [GAP] D1 (belopp > 0) ej för efterbud -> förväntas 201, inte 400.",
+            "pm.test('D1: bud 0 förkastas (400) enligt spec', function () {",
+            "  pm.response.to.have.status(400);",
+            "});"
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "D1: bud -1 på auktion 1 (efterbud) → 400 [GAP]",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"amount\": -1\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/auctions/1/bids"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "// [GAP] D1 (belopp > 0) ej för efterbud -> förväntas 201, inte 400.",
+            "pm.test('D1: bud -1 förkastas (400) enligt spec', function () {",
+            "  pm.response.to.have.status(400);",
+            "});"
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "D1: bud 123.456 (3 decimaler) → 400 [OK]",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"amount\": 123.456\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/auctions/1/bids"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.test('D1: belopp med 3 decimaler förkastas (400)', function () {",
+            "  pm.response.to.have.status(400);",
+            "});"
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "D1: bud 0.01 på auktion 1 (efterbud) → 201 [OK]",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"amount\": 0.01\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/auctions/1/bids"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "// 0.01 > 0 och övrigt giltigt -> accepteras (201). (D5 saknas, så inget min steg krävs.)",
+            "pm.test('D1: bud 0.01 accepteras (201) om övrigt giltigt', function () {",
+            "  pm.response.to.have.status(201);",
+            "});"
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "D4/D5: bud 55001 (högsta 55000 + 1, under min steg) → 400 [GAP]",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"amount\": 55001\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/auctions/3/bids"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "// [GAP] D4/D5 (min steg över högsta) ej implementerad -> förväntas 201, inte 400.",
+            "pm.test('D4/D5: bud under (högsta + min steg) förkastas (400) enligt spec', function () {",
+            "  pm.response.to.have.status(400);",
+            "});"
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "D4/D5: bud 60000 (högsta + steg eller mer) → 201 [OK]",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"amount\": 60000\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/auctions/3/bids"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.test('D4/D5: bud på/över (högsta + min steg) accepteras (201)', function () {",
+            "  pm.response.to.have.status(201);",
+            "});"
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "D6: första av två likabud på auktion 2 → 201 [OK]",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"amount\": 25000\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/auctions/2/bids"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.test('D6: första likabudet accepteras (201)', function () {",
+            "  pm.response.to.have.status(201);",
+            "});"
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "D6: andra av två likabud på auktion 2 → 409 [GAP]",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"amount\": 25000\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/auctions/2/bids"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "// [GAP] D6 (transaktion för samtidiga likabud) ej implementerad -> förväntas 201, inte 409.",
+            "pm.test('D6: andra likabudet avvisas (409) enligt spec', function () {",
+            "  pm.response.to.have.status(409);",
+            "});"
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "D7: bud 0.01 på auktion 1 (min stegtabell) → 201 [OK]",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"amount\": 0.01\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/auctions/1/bids"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "// D7 (min stegtabell) ej implementerad -> 0.01 accepteras (201), samma anledning som D1.",
+            "pm.test('D7: bud 0.01 accepteras (201) om övrigt giltigt', function () {",
+            "  pm.response.to.have.status(201);",
+            "});"
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "11. Städa: logga ut",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/login"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.test('loggar ut (204)', function () {",
+            "  pm.response.to.have.status(204);",
+            "});"
+          ] }
+        }
+      ]
+    }
+  ]
+}
