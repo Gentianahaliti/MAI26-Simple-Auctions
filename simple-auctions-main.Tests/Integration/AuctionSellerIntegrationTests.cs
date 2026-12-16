@@ -36,7 +36,7 @@ public class AuctionSellerIntegrationTests
 {
     private const string TestPassword = "Seller-Test-Password-123!";
 
-    [Fact(Skip = "Blocked: AuctionRepository.Create does not save vehicle_id, so the API returns 500.")] // remove after implementing vehicle_id
+    [Fact]
     public async Task LoggedInUser_CreatesAuction_SavedSellerIsLoggedInUser()
     {
         // Arrange: connect to the test database
@@ -66,7 +66,9 @@ public class AuctionSellerIntegrationTests
                 startPrice = 10000m,
                 description = "Test vehicle",
                 model = "Test model",
-                year = 2020
+                year = 2020,
+                brand = prefix,
+                category = "Bilar"
             };
 
             // Act: Anna creates an auction through the API
@@ -91,7 +93,7 @@ public class AuctionSellerIntegrationTests
         }
     }
 
-    [Fact(Skip = "Blocked: AuctionRepository.Create does not save vehicle_id, so the API returns 500.")] // remove after implementing vehicle_id
+    [Fact]
     public async Task SellerIdInRequest_IsIgnored_SavedSellerIsLoggedInUser()
     {
         // Arrange: connect to the test database
@@ -124,7 +126,9 @@ public class AuctionSellerIntegrationTests
                 description = "Test vehicle",
                 sellerId = bjornId,
                 model = "Test model",
-                year = 2020
+                year = 2020,
+                brand = prefix,
+                category = "Bilar"
             };
 
             // Act: Anna creates the auction through the API
@@ -253,6 +257,7 @@ public class AuctionSellerIntegrationTests
         string[] statements =
         [
             "DELETE FROM auctions WHERE name LIKE @prefix;",
+            "DELETE FROM vehicles WHERE brand LIKE @prefix;",
             "DELETE FROM users WHERE email LIKE @prefix;"
         ];
         foreach (string statement in statements)

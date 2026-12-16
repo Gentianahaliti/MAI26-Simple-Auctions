@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS vehicle_categories (
     id              INT AUTO_INCREMENT PRIMARY KEY,
     name            VARCHAR(50)   NOT NULL,
-    min_start_price DECIMAL(12,2) NOT NULL,
+    min_start_price DECIMAL(12,2) NULL,
     CONSTRAINT uq_vehicle_categories_name UNIQUE (name),
     CONSTRAINT ck_vehicle_categories_min CHECK (min_start_price > 0)
 ) ENGINE=InnoDB;
@@ -67,6 +67,10 @@ INSERT INTO vehicle_categories (name, min_start_price) VALUES
     ('yrkesfordon',  25000.00),
     ('sportbilar',   50000.00)
 ON DUPLICATE KEY UPDATE min_start_price = VALUES(min_start_price);
+
+INSERT INTO vehicle_categories (name, min_start_price) VALUES
+    ('personbil', NULL)
+ON DUPLICATE KEY UPDATE name = VALUES(name);
 
 -- -------------------------------------------------------------
 -- vehicles – fordonet som auktioneras ut. Märke, modell,

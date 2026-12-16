@@ -50,6 +50,7 @@ public static class AuctionEndpoints
                 auction.StartTime,
                 auction.EndTime,
                 auction.SellerId,
+                auction.Category,
                 status,
                 ended,
                 currentPrice = highest?.Amount,
@@ -109,8 +110,18 @@ public static class AuctionEndpoints
             if (yearError is not null)
                 return Results.BadRequest(new { message = yearError });
 
+            if (string.IsNullOrWhiteSpace(data.Brand) || data.Brand.Trim().Length > 100)
+                return Results.BadRequest(new { message = "Brand is required and must be at most 100 characters." });
+
+            if (string.IsNullOrWhiteSpace(data.Category))
+                return Results.BadRequest(new { message = "Category is required." });
+            if (!VehicleCategoryRules.TryGetDatabaseCategory(data.Category, out string databaseCategory))
+                return Results.BadRequest(new { message = "Category must be one of: Bilar, Yrkesfordon, Sportbil, Personbil." });
+
             var auction = await repository.Create(
-                data.Name.Trim(), data.StartTime!.Value, data.EndTime, data.StartPrice!.Value, sellerId.Value);
+                data.Name.Trim(), data.StartTime!.Value, data.EndTime, data.StartPrice!.Value,
+                data.Brand.Trim(), data.Model!.Trim(), data.Description!.Trim(), data.Year!.Value,
+                databaseCategory, sellerId.Value);
             return Results.Created($"/api/auctions/{auction.Id}", auction);
         });
     }
