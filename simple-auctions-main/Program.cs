@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using SimpleAuctions;
 using SimpleAuctions.Endpoints;
 using SimpleAuctions.Models;
 using SimpleAuctions.Repositories;
@@ -21,7 +22,8 @@ builder.Services.AddSession(options =>
 });
 builder.Services.AddProblemDetails();
 var app = builder.Build();
-app.UseExceptionHandler();
+// Rule B6: unreadable JSON (e.g. text instead of a number) gives 400 instead of 500. See ErrorHandling.cs.
+app.UseApiExceptionHandler();
 app.UseSession();
 app.MapGet("/", () => Results.Ok(new { message = "Simple Auctions API" }));
 app.MapUserEndpoints();
@@ -29,4 +31,3 @@ app.MapAuthEndpoints();
 app.MapAuctionEndpoints();
 app.MapBidEndpoints();
 app.Run();
-public partial class Program{}
