@@ -71,7 +71,26 @@ public static class AuctionRules
 
         return null;
     }
-    
+
+    // Rule B5: the max length of the model. Same as the column vehicles.model, VARCHAR(100).
+    public const int ModelMaxLength = 100;
+
+    // Rule B5: Model is required, and at most 100 characters after trim.
+    // Returns null when the model is valid, otherwise an error message.
+    public static string? ValidateModel(string? model)
+    {
+        // The model is missing (null), empty ("") or only spaces ("   ")
+        if (string.IsNullOrWhiteSpace(model))
+            return "Model is required.";
+
+        // Trim removes spaces before and after, so they are not counted
+        string trimmedModel = model.Trim();
+        if (trimmedModel.Length > ModelMaxLength)
+            return $"Model must be at most {ModelMaxLength} characters.";
+            
+        return null;
+    }
+
     // F2: en auktion kan bara avbrytas om den varken är avbruten eller avslutad.
     // Avslutad när nu >= sluttid. Ej påbörjade och pågående auktioner kan avbrytas.
     public static bool CanBeCancelled(DateTimeOffset endTime, DateTimeOffset? cancelledAt, DateTimeOffset now) =>

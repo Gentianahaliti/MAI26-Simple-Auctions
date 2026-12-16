@@ -63,7 +63,8 @@ public class AuctionStartPriceIntegrationTests
                 name = auctionName,
                 startTime = "2029-12-01T12:00:00Z",
                 endTime = "2030-01-01T12:00:00Z",
-                description = "Test vehicle"
+                description = "Test vehicle",
+                model = "Test model"
             };
 
             // Act: try to create the auction through the API
@@ -115,7 +116,8 @@ public class AuctionStartPriceIntegrationTests
                 startTime = "2029-12-01T12:00:00Z",
                 endTime = "2030-01-01T12:00:00Z",
                 startPrice = startPrice,
-                description = "Test vehicle"
+                description = "Test vehicle",
+                model = "Test model"
             };
 
             // Act: try to create the auction through the API
