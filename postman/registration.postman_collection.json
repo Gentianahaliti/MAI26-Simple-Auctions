@@ -1,0 +1,307 @@
+{
+  "info": {
+    "_postman_id": "b1b2c3d4-0001-4a1f-9a11-000000000b01",
+    "name": "Registration - A1/A2/A3 (e-post, lösenord, unik e-post)",
+    "description": "Manuella Postman-tester för registrationsreglerna (spec-baserat).\n\nKRAVER körande databas (Database/script.sql + Database/seed.sql) och API:t igång. Ingår INTE i CI (CI saknar databas).\n\nKör lokalt:\n  newman run postman/registration.postman_collection.json --environment postman/local.postman_environment.json\nEller importera i Postman och sätt baseUrl (t.ex. http://localhost:5000).\n\nMETOD (spec-baserat): Testen speglar SPEK:ets gränser. [OK] = spekat och kod överens. [GAP] = regeln saknas i koden; testet förväntas FEJLA och dokumenterar skillnaden.\n\nA1 e-post: min 3, max 254 tecken. Koden validerar med MailAddress + max 254, så gränsvärdena passar.\nA2 lösenord: min 8, max 255. Koden godkänner min 1 och max 128 -> [GAP] på 7 tecken (201 ej 400) och 255 tecken (400 ej 201).\nA3 unik e-post: första 201, dubbel 409.\n\nE-postadresser genereras unika så att kören är omkörbar.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" }
+  ],
+  "item": [
+    {
+      "name": "A1: 3-teckens e-post (minsta giltiga) → 201 [OK]",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": { "type": "text/javascript", "exec": [
+            "const a = String.fromCharCode(97 + Math.floor(Math.random() * 26));",
+            "const b = String.fromCharCode(97 + Math.floor(Math.random() * 26));",
+            "pm.collectionVariables.set('email3', a + '@' + b);"
+          ] }
+        },
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.test('A1: 3-teckens e-post accepteras (201)', function () {",
+            "  pm.response.to.have.status(201);",
+            "});"
+          ] }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{email3}}\",\n  \"password\": \"ValidPass123!\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/users"
+      }
+    },
+    {
+      "name": "A1: 254-teckens e-post (största giltiga) → 201 [OK]",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": { "type": "text/javascript", "exec": [
+            "const uniq = (Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/[^a-z0-9]/g, 'a').slice(0, 8);",
+            "const local = 'a'.repeat(56) + uniq; // exakt 64 tecken",
+            "const domain = 'a'.repeat(63) + '.' + 'b'.repeat(63) + '.' + 'c'.repeat(61); // 189 tecken",
+            "pm.collectionVariables.set('email254', local + '@' + domain); // 254 tecken"
+          ] }
+        },
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.test('A1: 254-teckens e-post accepteras (201)', function () {",
+            "  pm.response.to.have.status(201);",
+            "});"
+          ] }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{email254}}\",\n  \"password\": \"ValidPass123!\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/users"
+      }
+    },
+    {
+      "name": "A1: 1-teckens e-post (för kort) → 400 [OK]",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"a\",\n  \"password\": \"ValidPass123!\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/users"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.test('A1: 1-teckens e-post förkastas (400)', function () {",
+            "  pm.response.to.have.status(400);",
+            "});"
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "A1: 255-teckens e-post (för lång) → 400 [OK]",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.collectionVariables.set('email255', 'a'.repeat(250) + '@test'); // 255 tecken"
+          ] }
+        },
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.test('A1: 255-teckens e-post förkastas (400)', function () {",
+            "  pm.response.to.have.status(400);",
+            "});"
+          ] }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{email255}}\",\n  \"password\": \"ValidPass123!\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/users"
+      }
+    },
+    {
+      "name": "A1: endast mellanslag som e-post → 400 [OK]",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"   \",\n  \"password\": \"ValidPass123!\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/users"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.test('A1: blank e-post förkastas (400)', function () {",
+            "  pm.response.to.have.status(400);",
+            "});"
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "A2: 7-teckens lösenord (under min 8) → 400 [GAP]",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.collectionVariables.set('emailA2', 'a2.' + Date.now() + Math.floor(Math.random()*1e6) + '@example.test');"
+          ] }
+        },
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "// [GAP] SPEK: min 8 tecken -> 400. Koden godkänner min 1 tecken -> 201, så detta förväntas FEJLA.",
+            "pm.test('A2: 7-teckens lösenord förkastas (400) enligt spec', function () {",
+            "  pm.response.to.have.status(400);",
+            "});"
+          ] }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{emailA2}}\",\n  \"password\": \"Pass123\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/users"
+      }
+    },
+    {
+      "name": "A2: 8-teckens lösenord (minsta giltiga) → 201 [OK]",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.collectionVariables.set('emailA2', 'a2.' + Date.now() + Math.floor(Math.random()*1e6) + '@example.test');"
+          ] }
+        },
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.test('A2: 8-teckens lösenord accepteras (201)', function () {",
+            "  pm.response.to.have.status(201);",
+            "});"
+          ] }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{emailA2}}\",\n  \"password\": \"Pass1234\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/users"
+      }
+    },
+    {
+      "name": "A2: 255-teckens lösenord (spek max) → 201 [GAP]",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.collectionVariables.set('emailA2', 'a2.' + Date.now() + Math.floor(Math.random()*1e6) + '@example.test');",
+            "pm.collectionVariables.set('pass255', 'a'.repeat(255));"
+          ] }
+        },
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "// [GAP] SPEK: max 255 tecken -> 201. Koden avvisar > 128 -> 400, så detta förväntas FEJLA.",
+            "pm.test('A2: 255-teckens lösenord accepteras (201) enligt spec', function () {",
+            "  pm.response.to.have.status(201);",
+            "});"
+          ] }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{emailA2}}\",\n  \"password\": \"{{pass255}}\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/users"
+      }
+    },
+    {
+      "name": "A2: 256-teckens lösenord (för långt) → 400 [OK]",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.collectionVariables.set('emailA2', 'a2.' + Date.now() + Math.floor(Math.random()*1e6) + '@example.test');",
+            "pm.collectionVariables.set('pass256', 'a'.repeat(256));"
+          ] }
+        },
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.test('A2: 256-teckens lösenord förkastas (400)', function () {",
+            "  pm.response.to.have.status(400);",
+            "});"
+          ] }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{emailA2}}\",\n  \"password\": \"{{pass256}}\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/users"
+      }
+    },
+    {
+      "name": "A2: endast mellanslag som lösenord → 400 [OK]",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.collectionVariables.set('emailA2', 'a2.' + Date.now() + Math.floor(Math.random()*1e6) + '@example.test');"
+          ] }
+        },
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.test('A2: blankt lösenord förkastas (400)', function () {",
+            "  pm.response.to.have.status(400);",
+            "});"
+          ] }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{emailA2}}\",\n  \"password\": \"   \"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/users"
+      }
+    },
+    {
+      "name": "A3: första registreringen → 201 [OK]",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.collectionVariables.set('emailA3', 'a3.' + Date.now() + Math.floor(Math.random()*1e6) + '@example.test');"
+          ] }
+        },
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.test('A3: första registreringen lyckas (201)', function () {",
+            "  pm.response.to.have.status(201);",
+            "});",
+            "pm.test('registrerad användare är inte admin', function () {",
+            "  pm.expect(pm.response.json().isAdmin).to.eql(false);",
+            "});"
+          ] }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{emailA3}}\",\n  \"password\": \"ValidPass123!\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/users"
+      }
+    },
+    {
+      "name": "A3: dubbel e-post (samma) → 409 [OK]",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{emailA3}}\",\n  \"password\": \"ValidPass123!\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/users"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.test('A3: dubbel e-post ger konflikt (409)', function () {",
+            "  pm.response.to.have.status(409);",
+            "});"
+          ] }
+        }
+      ]
+    }
+  ]
+}
