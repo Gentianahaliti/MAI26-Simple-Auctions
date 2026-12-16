@@ -107,7 +107,8 @@ public class AuctionApiTests : IClassFixture<WebApplicationFactory<Program>>
             endTime,
             startPrice = 10000m,
             description = "Test vehicle",
-            model = "Test model"
+            model = "Test model",
+            year = 2020
         });
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);

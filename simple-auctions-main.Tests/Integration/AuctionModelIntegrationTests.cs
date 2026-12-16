@@ -59,7 +59,15 @@ public class AuctionModelIntegrationTests
             await LoginAsync(client, email);
 
             // The request has no model
-            var newAuction = new { name = auctionName, startTime = "2029-12-01T12:00:00Z", endTime = "2030-01-01T12:00:00Z", startPrice = 10000m, description = "Test vehicle" };
+            var newAuction = new
+            {
+                name = auctionName,
+                startTime = "2029-12-01T12:00:00Z",
+                endTime = "2030-01-01T12:00:00Z",
+                startPrice = 10000m,
+                description = "Test vehicle",
+                year = 2020
+            };
 
             // Act: try to create the auction through the API
             using HttpResponseMessage response = await client.PostAsJsonAsync("/api/auctions", newAuction);
@@ -105,7 +113,16 @@ public class AuctionModelIntegrationTests
             await LoginAsync(client, email);
 
             // The request has an invalid model
-            var newAuction = new { name = auctionName, startTime = "2029-12-01T12:00:00Z", endTime = "2030-01-01T12:00:00Z", startPrice = 10000m, description = "Test vehicle", model = model };
+            var newAuction = new
+            {
+                name = auctionName,
+                startTime = "2029-12-01T12:00:00Z",
+                endTime = "2030-01-01T12:00:00Z",
+                startPrice = 10000m,
+                description = "Test vehicle",
+                model = model,
+                year = 2020
+            };
 
             // Act: try to create the auction through the API
             using HttpResponseMessage response = await client.PostAsJsonAsync("/api/auctions", newAuction);

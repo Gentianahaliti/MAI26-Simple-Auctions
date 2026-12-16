@@ -26,7 +26,7 @@ namespace simple_auctions_main.Tests.Integration;
 ///     2. Try to create an auction with a missing year, a year outside the range, or text instead of a number.
 ///     3. Check that the API answers 400, and that nothing was saved in the database.
 ///
-/// Name, end time, start price, description and model are valid in every request,
+/// Name, start time, end time, start price, description and model are valid in every request,
 /// so that only the year is tested.
 ///
 /// The API uses the real clock, so "max + 1" is calculated from today's year in the test.
@@ -46,7 +46,7 @@ public class AuctionYearIntegrationTests
         // The request has no year
         string prefix = $"b6-{Guid.NewGuid():N}";
         string auctionName = prefix + "-missing";
-        var newAuction = new { name = auctionName, endTime = "2030-01-01T12:00:00Z", startPrice = 10000m, description = "Test vehicle", model = "Test model" };
+        var newAuction = new { name = auctionName, startTime = "2029-12-01T12:00:00Z", endTime = "2030-01-01T12:00:00Z", startPrice = 10000m, description = "Test vehicle", model = "Test model" };
 
         await AssertAuctionIsRejectedAsync(prefix, auctionName, newAuction);
     }
@@ -57,7 +57,7 @@ public class AuctionYearIntegrationTests
         // The request has the year 1899 (min - 1)
         string prefix = $"b6-{Guid.NewGuid():N}";
         string auctionName = prefix + "-before-min";
-        var newAuction = new { name = auctionName, endTime = "2030-01-01T12:00:00Z", startPrice = 10000m, description = "Test vehicle", model = "Test model", year = 1899 };
+        var newAuction = new { name = auctionName, startTime = "2029-12-01T12:00:00Z", endTime = "2030-01-01T12:00:00Z", startPrice = 10000m, description = "Test vehicle", model = "Test model", year = 1899 };
 
         await AssertAuctionIsRejectedAsync(prefix, auctionName, newAuction);
     }
@@ -69,7 +69,7 @@ public class AuctionYearIntegrationTests
         int yearAfterMax = DateTimeOffset.UtcNow.Year + 2;
         string prefix = $"b6-{Guid.NewGuid():N}";
         string auctionName = prefix + "-after-max";
-        var newAuction = new { name = auctionName, endTime = "2030-01-01T12:00:00Z", startPrice = 10000m, description = "Test vehicle", model = "Test model", year = yearAfterMax };
+        var newAuction = new { name = auctionName, startTime = "2029-12-01T12:00:00Z", endTime = "2030-01-01T12:00:00Z", startPrice = 10000m, description = "Test vehicle", model = "Test model", year = yearAfterMax };
 
         await AssertAuctionIsRejectedAsync(prefix, auctionName, newAuction);
     }
@@ -80,7 +80,7 @@ public class AuctionYearIntegrationTests
         // The request has text instead of a number, e.g. { "year": "tjugotjugo" }
         string prefix = $"b6-{Guid.NewGuid():N}";
         string auctionName = prefix + "-text";
-        var newAuction = new { name = auctionName, endTime = "2030-01-01T12:00:00Z", startPrice = 10000m, description = "Test vehicle", model = "Test model", year = "tjugotjugo" };
+        var newAuction = new { name = auctionName, startTime = "2029-12-01T12:00:00Z", endTime = "2030-01-01T12:00:00Z", startPrice = 10000m, description = "Test vehicle", model = "Test model", year = "tjugotjugo" };
 
         await AssertAuctionIsRejectedAsync(prefix, auctionName, newAuction);
     }
