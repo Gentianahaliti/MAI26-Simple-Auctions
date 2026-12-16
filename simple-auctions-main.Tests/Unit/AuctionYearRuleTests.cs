@@ -73,4 +73,18 @@ public class AuctionYearRuleTests
 
     // ---------- The max follows the date ----------
 
+    [Fact]
+    public void Year_MaxFollowsTheDate_NextYearIsValidAlsoIn2030()
+    {
+        // Arrange: another "now", 1 January 2030. Then the max is 2031.
+        DateTimeOffset now2030 = new DateTimeOffset(2030, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+        // Act
+        string? errorFor2031 = AuctionRules.ValidateYear(2031, now2030);
+        string? errorFor2032 = AuctionRules.ValidateYear(2032, now2030);
+
+        // Assert: 2031 (next year) is valid, 2032 (max + 1) is not
+        Assert.Null(errorFor2031);
+        Assert.NotNull(errorFor2032);
+    }
 }
