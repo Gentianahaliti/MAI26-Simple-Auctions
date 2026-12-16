@@ -1,0 +1,144 @@
+{
+  "info": {
+    "name": "E1-E4 - Manual auction list tests",
+    "description": "Manual tests for sorting, filtering, my auctions and my bids.\n\nTEST DATABASE ONLY: seed.sql deletes existing users, auctions, vehicles and bids. Never run it against the live or a shared database. Start the API against an isolated local database created with Database/script.sql and load Database/seed.sql there. Use the local Postman environment and check baseUrl before sending requests. Do not select the deployed environment.\n\nRun within one hour of loading the seed data and before making other changes to the test data; auction statuses change with time. For each folder, send the requests in order, compare the response with Expected, and record actual result and pass/fail. Login requests use seed-only test accounts. The API uses cookies, so keep cookies enabled.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" }
+  ],
+  "item": [
+    {
+      "name": "E1 - Sorting",
+      "item": [
+        {
+          "name": "1. Default sorting",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/auctions", "description": "Expected: 200 OK. The active auction IDs are 3, 2, 1, in that order." }
+        },
+        {
+          "name": "2. Newest",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/auctions?sort=newest", "description": "Expected: 200 OK and IDs 3, 2, 1, in that order." }
+        },
+        {
+          "name": "3. Ending soon",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/auctions?sort=endingSoon", "description": "Expected: 200 OK and IDs 3, 1, 2, in that order." }
+        },
+        {
+          "name": "4. Lowest price",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/auctions?sort=priceLow", "description": "Expected: 200 OK and IDs 1, 2, 3, in that order. Auction 2 has no bids, so its start price is used." }
+        },
+        {
+          "name": "5. Highest price",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/auctions?sort=priceHigh", "description": "Expected: 200 OK and IDs 3, 2, 1, in that order." }
+        },
+        {
+          "name": "6. Most bids",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/auctions?sort=mostBids", "description": "Expected: 200 OK and IDs 1, 3, 2, in that order." }
+        },
+        {
+          "name": "7. Unknown sorting",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/auctions?sort=unknown", "description": "Expected: 400 Bad Request." }
+        }
+      ]
+    },
+    {
+      "name": "E2 - Status filtering",
+      "item": [
+        {
+          "name": "1. Default status",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/auctions", "description": "Expected: 200 OK and active auction IDs 3, 2, 1, in that order." }
+        },
+        {
+          "name": "2. Active",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/auctions?status=active", "description": "Expected: 200 OK and IDs 3, 2, 1, in that order." }
+        },
+        {
+          "name": "3. Upcoming",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/auctions?status=upcoming", "description": "Expected: 200 OK and only ID 4." }
+        },
+        {
+          "name": "4. Ended",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/auctions?status=ended", "description": "Expected: 200 OK and IDs 8, 5, 6, in that order." }
+        },
+        {
+          "name": "5. Cancelled",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/auctions?status=cancelled", "description": "Expected: 200 OK and only ID 7." }
+        },
+        {
+          "name": "6. Unknown status",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/auctions?status=unknown", "description": "Expected: 400 Bad Request." }
+        }
+      ]
+    },
+    {
+      "name": "E3 - My auctions",
+      "item": [
+        {
+          "name": "1. Log out",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/auth/login", "description": "Expected: 204 No Content." }
+        },
+        {
+          "name": "2. My auctions without login",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/auctions/mine", "description": "Expected: 401 Unauthorized." }
+        },
+        {
+          "name": "3. Log in as seller Anna",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"email\":\"seller.anna@example.test\",\"password\":\"TestSecret1!\"}" },
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "Expected: 200 OK. Keep the session cookie for the next requests."
+          }
+        },
+        {
+          "name": "4. My auctions",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/auctions/mine", "description": "Expected: 200 OK and IDs 1, 3, 5, 7. These include active, ended and cancelled auctions. Another seller's IDs 2, 4, 6 and 8 must not appear." }
+        },
+        {
+          "name": "5. Attempt to select another seller",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/auctions/mine?userId=3", "description": "Expected: 200 OK and the same IDs 1, 3, 5, 7. The query parameter must not replace the signed-in seller." }
+        },
+        {
+          "name": "6. Log out",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/auth/login", "description": "Expected: 204 No Content." }
+        }
+      ]
+    },
+    {
+      "name": "E4 - My bids",
+      "item": [
+        {
+          "name": "1. Log out",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/auth/login", "description": "Expected: 204 No Content." }
+        },
+        {
+          "name": "2. My bids without login",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/auctions/my-bids", "description": "Expected: 401 Unauthorized." }
+        },
+        {
+          "name": "3. Log in as buyer Carl",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"email\":\"buyer.carl@example.test\",\"password\":\"TestSecret1!\"}" },
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "Expected: 200 OK. Keep the session cookie for the next requests."
+          }
+        },
+        {
+          "name": "4. My bids",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/auctions/my-bids", "description": "Expected: 200 OK and IDs 1, 5, 8, each appearing once, including ended auctions. Auction 3, which Carl has not bid on, must not appear." }
+        },
+        {
+          "name": "5. Attempt to select another bidder",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/auctions/my-bids?userId=5", "description": "Expected: 200 OK and the same IDs 1, 5, 8. The query parameter must not replace the signed-in bidder." }
+        },
+        {
+          "name": "6. Log out",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/auth/login", "description": "Expected: 204 No Content." }
+        }
+      ]
+    }
+  ]
+}

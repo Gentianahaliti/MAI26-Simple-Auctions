@@ -6,6 +6,7 @@ namespace simple_auctions_main.Tests.Integration;
 
 [Trait("Category", "Integration")]
 [Trait("Rule", "B3")]
+[Collection(DatabaseTestCollection.Name)]
 public class VehicleCategoryIntegrationTests
 {
     [Theory]

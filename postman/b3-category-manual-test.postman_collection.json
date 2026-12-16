@@ -1,0 +1,90 @@
+{
+  "info": {
+    "name": "B3 - Manual auction category tests",
+    "description": "Manual tests for the required auction category.\n\nTEST DATABASE ONLY: successful requests create auctions and vehicles. seed.sql deletes existing users, auctions, vehicles and bids. Never run it or this collection against the live or a shared database. Start the API against an isolated local database created with Database/script.sql and load Database/seed.sql there. Use the local Postman environment and check baseUrl before sending requests. Do not select the deployed environment.\n\nSend requests in order. Compare each response with Expected and record actual result and pass/fail. The login uses a seed-only test account; keep cookies enabled. Run the E1-E4 seed-based tests before this collection because successful requests change the test data.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" }
+  ],
+  "item": [
+    {
+      "name": "1. Log out",
+      "request": { "method": "DELETE", "url": "{{baseUrl}}/api/auth/login", "description": "Expected: 204 No Content." }
+    },
+    {
+      "name": "2. Log in as seller Anna",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"email\":\"seller.anna@example.test\",\"password\":\"TestSecret1!\"}" },
+        "url": "{{baseUrl}}/api/auth/login",
+        "description": "Expected: 200 OK. Keep the session cookie for the next requests."
+      }
+    },
+    {
+      "name": "3. Bilar",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"name\":\"B3 manual Bilar\",\"startTime\":\"2025-01-01T00:00:00Z\",\"endTime\":\"2099-12-31T23:59:59Z\",\"startPrice\":10000,\"description\":\"Test vehicle\",\"brand\":\"Volvo\",\"model\":\"V70\",\"year\":2020,\"category\":\"Bilar\"}" },
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "Expected: 201 Created and category Bilar in the response."
+      }
+    },
+    {
+      "name": "4. Yrkesfordon",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"name\":\"B3 manual Yrkesfordon\",\"startTime\":\"2025-01-01T00:00:00Z\",\"endTime\":\"2099-12-31T23:59:59Z\",\"startPrice\":10000,\"description\":\"Test vehicle\",\"brand\":\"Volvo\",\"model\":\"V70\",\"year\":2020,\"category\":\"Yrkesfordon\"}" },
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "Expected: 201 Created and category Yrkesfordon in the response."
+      }
+    },
+    {
+      "name": "5. Sportbil",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"name\":\"B3 manual Sportbil\",\"startTime\":\"2025-01-01T00:00:00Z\",\"endTime\":\"2099-12-31T23:59:59Z\",\"startPrice\":10000,\"description\":\"Test vehicle\",\"brand\":\"Volvo\",\"model\":\"V70\",\"year\":2020,\"category\":\"Sportbil\"}" },
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "Expected: 201 Created and category Sportbil in the response."
+      }
+    },
+    {
+      "name": "6. Personbil",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"name\":\"B3 manual Personbil\",\"startTime\":\"2025-01-01T00:00:00Z\",\"endTime\":\"2099-12-31T23:59:59Z\",\"startPrice\":10000,\"description\":\"Test vehicle\",\"brand\":\"Volvo\",\"model\":\"V70\",\"year\":2020,\"category\":\"Personbil\"}" },
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "Expected: 201 Created and category Personbil in the response."
+      }
+    },
+    {
+      "name": "7. Unknown category",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"name\":\"B3 manual invalid\",\"startTime\":\"2025-01-01T00:00:00Z\",\"endTime\":\"2099-12-31T23:59:59Z\",\"startPrice\":10000,\"description\":\"Test vehicle\",\"brand\":\"Volvo\",\"model\":\"V70\",\"year\":2020,\"category\":\"Motorcykel\"}" },
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "Expected: 400 Bad Request; the category is not allowed."
+      }
+    },
+    {
+      "name": "8. Missing category",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"name\":\"B3 manual missing\",\"startTime\":\"2025-01-01T00:00:00Z\",\"endTime\":\"2099-12-31T23:59:59Z\",\"startPrice\":10000,\"description\":\"Test vehicle\",\"brand\":\"Volvo\",\"model\":\"V70\",\"year\":2020}" },
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "Expected: 400 Bad Request; category is required."
+      }
+    },
+    {
+      "name": "9. Log out",
+      "request": { "method": "DELETE", "url": "{{baseUrl}}/api/auth/login", "description": "Expected: 204 No Content." }
+    }
+  ]
+}

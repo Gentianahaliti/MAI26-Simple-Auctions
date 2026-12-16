@@ -256,6 +256,9 @@ driftsatta API:et.
 Djupare manuell regeltestning finns i de manuella samlingarna:
 `rule-10..15-manual-test` (auktionsregler), `a1-admin-flag`,
 `f1-admin-cancel` och `f2-cancel-open-auctions`.
+För B3 och E1–E4 finns `b3-category-manual-test` och
+`e1-e4-manual-test`. Följ instruktionerna i samlingarna och använd endast
+en isolerad lokal testdatabas: seed-skriptet raderar befintlig testdata.
 
 ## Automatiserade tester
 
@@ -278,7 +281,10 @@ dotnet test
 **`ci.yml`** – körs vid PR mot `dev` och push till `dev`:
 
 1. Bygg (.NET 10)
-2. `dotnet test` – enhets-, integrations- (test-DB via GitHub-secretet `MYSQL_CONNECTION_STRING`) och API-tester
+2. `dotnet test` – enhets-, integrations- och API-tester mot databasen som
+   anges i GitHub-secretet `MYSQL_CONNECTION_STRING`. Databastestklasserna
+   körs i samma xUnit-collection för att minska samtidiga städningar, och
+   CI-jobb med samma concurrency-grupp körs inte samtidigt.
 3. Startar API:et lokalt och kör huvud-Postman-samlingen med Newman
 4. Sparar testresultat som TRX-artifakt (bevaras 7 dagar)
 5. CodeQL-statisk analys (separat jobb)

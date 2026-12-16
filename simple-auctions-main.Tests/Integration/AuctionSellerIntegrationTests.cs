@@ -32,6 +32,7 @@ namespace simple_auctions_main.Tests.Integration;
 /// </summary>
 [Trait("Category", "Integration")]
 [Trait("Rule", "14")]
+[Collection(DatabaseTestCollection.Name)]
 public class AuctionSellerIntegrationTests
 {
     private const string TestPassword = "Seller-Test-Password-123!";

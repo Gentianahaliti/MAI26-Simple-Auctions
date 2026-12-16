@@ -36,6 +36,7 @@ namespace simple_auctions_main.Tests.Integration;
 /// </summary>
 [Trait("Category", "Integration")]
 [Trait("Rule", "B6")]
+[Collection(DatabaseTestCollection.Name)]
 public class AuctionYearIntegrationTests
 {
     private const string TestPassword = "Year-Test-Password-123!";

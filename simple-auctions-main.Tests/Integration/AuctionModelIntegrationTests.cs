@@ -33,6 +33,7 @@ namespace simple_auctions_main.Tests.Integration;
 /// </summary>
 [Trait("Category", "Integration")]
 [Trait("Rule", "B5")]
+[Collection(DatabaseTestCollection.Name)]
 public class AuctionModelIntegrationTests
 {
     private const string TestPassword = "Model-Test-Password-123!";

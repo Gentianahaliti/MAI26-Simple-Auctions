@@ -18,6 +18,7 @@ namespace simple_auctions_main.Tests.Integration;
 
 // Rad 19 (integrationstest): lika bud sparade i databasen -> det tidigaste budet vinner i API-svaret.
 // Kräver samma testdatabas som övriga integrationstester (E1_TEST_CONNECTION_STRING, 127.0.0.1:3307).
+[Collection(DatabaseTestCollection.Name)]
 public class BidTieBreakIntegrationTests
 {
     private const string TestPassword = "Tie-Test-Password-123!";

@@ -31,6 +31,7 @@ namespace simple_auctions_main.Tests.Integration;
 /// </summary>
 [Trait("Category", "Integration")]
 [Trait("Rule", "13")]
+[Collection(DatabaseTestCollection.Name)]
 public class AuctionEndTimeIntegrationTests
 {
     private const string TestPassword = "EndTime-Test-Password-123!";

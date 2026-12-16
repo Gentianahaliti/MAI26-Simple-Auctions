@@ -22,18 +22,8 @@ public static class AuctionEndpoints
                 return Results.BadRequest(new { message });
             }
         });
-        group.MapGet("/mine", async (HttpContext context, AuctionRepository repository) =>
-        {
-            int? sellerId = context.Session.GetInt32("UserId");
-            if (sellerId is null) return Results.Unauthorized();
-            return Results.Ok(await repository.GetBySeller(sellerId.Value));
-        });
-        group.MapGet("/my-bids", async (HttpContext context, AuctionRepository repository) =>
-        {
-            int? bidderId = context.Session.GetInt32("UserId");
-            if (bidderId is null) return Results.Unauthorized();
-            return Results.Ok(await repository.GetByBidder(bidderId.Value));
-        });
+        group.MapGet("/mine", GetMine);
+        group.MapGet("/my-bids", GetMyBids);
         group.MapGet("/{id:int}", async (int id, AuctionRepository auctions, BidRepository bids) =>
         {
             var auction = await auctions.GetById(id);
@@ -124,5 +114,19 @@ public static class AuctionEndpoints
                 databaseCategory, sellerId.Value);
             return Results.Created($"/api/auctions/{auction.Id}", auction);
         });
+    }
+
+    public static async Task<IResult> GetMine(HttpContext context, AuctionRepository repository)
+    {
+        int? sellerId = context.Session.GetInt32("UserId");
+        if (sellerId is null) return Results.Unauthorized();
+        return Results.Ok(await repository.GetBySeller(sellerId.Value));
+    }
+
+    public static async Task<IResult> GetMyBids(HttpContext context, AuctionRepository repository)
+    {
+        int? bidderId = context.Session.GetInt32("UserId");
+        if (bidderId is null) return Results.Unauthorized();
+        return Results.Ok(await repository.GetByBidder(bidderId.Value));
     }
 }
