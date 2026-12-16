@@ -58,7 +58,14 @@ public class AuctionDescriptionIntegrationTests
             await LoginAsync(client, email);
 
             // The request has no description
-            var newAuction = new { name = auctionName, startTime = "2029-12-01T12:00:00Z", endTime = "2030-01-01T12:00:00Z", startPrice = 10000m };
+            var newAuction = new
+            {
+                name = auctionName,
+                startTime = "2029-12-01T12:00:00Z",
+                endTime = "2030-01-01T12:00:00Z",
+                startPrice = 10000m,
+                model = "Test model"
+            };
 
             // Act: try to create the auction through the API
             using HttpResponseMessage response = await client.PostAsJsonAsync("/api/auctions", newAuction);
@@ -76,7 +83,7 @@ public class AuctionDescriptionIntegrationTests
             await DeleteTestDataAsync(connection, prefix);
         }
     }
-    
+
     [Theory]
     [InlineData(' ', 0)]     // empty text ""
     [InlineData(' ', 3)]     // only spaces "   ", empty after Trim
@@ -110,7 +117,8 @@ public class AuctionDescriptionIntegrationTests
                 startTime = "2029-12-01T12:00:00Z",
                 endTime = "2030-01-01T12:00:00Z",
                 startPrice = 10000m,
-                description = description
+                description = description,
+                model = "Test model"
             };
 
             // Act: try to create the auction through the API

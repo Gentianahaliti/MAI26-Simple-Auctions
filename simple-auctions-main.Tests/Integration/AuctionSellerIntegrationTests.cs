@@ -64,7 +64,8 @@ public class AuctionSellerIntegrationTests
                 startTime = "2029-12-01T12:00:00Z",
                 endTime = "2030-01-01T12:00:00Z",
                 startPrice = 10000m,
-                description = "Test vehicle"
+                description = "Test vehicle",
+                model = "Test model"
             };
 
             // Act: Anna creates an auction through the API
@@ -120,8 +121,8 @@ public class AuctionSellerIntegrationTests
                 endTime = "2030-01-01T12:00:00Z",
                 startPrice = 10000m,
                 description = "Test vehicle",
-                sellerId = bjornId
-
+                sellerId = bjornId,
+                model = "Test model"
             };
 
             // Act: Anna creates the auction through the API
