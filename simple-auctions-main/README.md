@@ -260,6 +260,24 @@ För B3 och E1–E4 finns `b3-category-manual-test` och
 `e1-e4-manual-test`. Följ instruktionerna i samlingarna och använd endast
 en isolerad lokal testdatabas: seed-skriptet raderar befintlig testdata.
 
+För B4/D2 finns den automatiserade samlingen
+`postman/b4-d2-postman_collection.json`. Importera samlingen och
+`postman/ci.postman_environment.json` i Postman, välj miljön och kontrollera
+att `baseUrl` pekar på det lokala API:t (`http://127.0.0.1:5000`). Kör
+samlingen sekventiellt med 2 sekunders fördröjning mellan anropen. API:t ska
+vara anslutet till en isolerad testdatabas. Samlingen skapar unika
+testanvändare och auktioner via API:t och tar inte bort dem efter körningen.
+D2-testet för avbruten auktion loggar in med den seedade
+`admin@example.test`-administratören, men avbryter endast en auktion som
+samlingen själv har skapat. Kör inte samlingen mot skolans eller annan delad
+databas.
+
+Samlingen kan även köras lokalt med Newman:
+
+```
+newman run postman/b4-d2-postman_collection.json --environment postman/ci.postman_environment.json --reporters cli --delay-request 2000
+```
+
 ## Automatiserade tester
 
 ```
@@ -275,6 +293,18 @@ dotnet test
   - utan connection string kastar integrationstesterna (de passerar inte tyst).
 - **API-tester (Newman/Postman)** – körs automatiskt i CI; lokalt via
   samlingarna i `postman/`.
+- **Regeltäckning:**
+  - **B4:** `AuctionApiTests` och `postman/b4-d2-postman_collection.json`
+    verifierar saknad starttid, start efter eller lika med sluttid (HTTP 400)
+    och start före sluttid (HTTP 201).
+  - **C1:** `AuctionRulesTests` och `AuctionListIntegrationTests` täcker
+    statusarna upcoming, active, ended och cancelled samt statusfiltrering.
+  - **D2:** `BidActiveWindowRuleTests` använder kontrollerad tid för att testa
+    bud före start, exakt vid start, en sekund före slut, exakt vid/efter slut
+    och på avbruten auktion. `BidActiveWindowIntegrationTests` verifierar
+    HTTP-svar och att endast godkända bud sparas för före start, aktiv, avslutad
+    och avbruten auktion. Postman-samlingen testar samma API-fall utan
+    millisekundskänsliga gränser.
 
 ## CI/CD
 
@@ -285,7 +315,8 @@ dotnet test
    anges i GitHub-secretet `MYSQL_CONNECTION_STRING`. Databastestklasserna
    körs i samma xUnit-collection för att minska samtidiga städningar, och
    CI-jobb med samma concurrency-grupp körs inte samtidigt.
-3. Startar API:et lokalt och kör huvud-Postman-samlingen med Newman
+3. Startar API:et lokalt och kör huvud-Postman-samlingen samt den separata
+   B4/D2-samlingen med Newman (2 sekunders fördröjning mellan B4/D2-anropen)
 4. Sparar testresultat som TRX-artifakt (bevaras 7 dagar)
 5. CodeQL-statisk analys (separat jobb)
 
