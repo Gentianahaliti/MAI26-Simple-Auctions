@@ -1,0 +1,145 @@
+{
+  "info": {
+    "name": "Rule B2 - Manual test (start price)",
+    "description": "Rule B2: The start price is required, must be greater than 0 and have at most two decimals (otherwise 400).\n\nAll other fields have valid values, so that only the start price is tested. startTime has already passed, so new auctions are active right away and are shown in the list.\n\nThe category is Bilar, because the rule sheet has no minimum price for Bilar (rule B7). If the group decides on a minimum, tests B2.4 and B2.5 must be changed.\n\nAPPLIES TO THE CURRENT VERSION of the code (simple-auctions-main), against the current database with test data from seed.sql.\n\nPREREQUISITES\n- The database is running, and script.sql and seed.sql have been run.\n- The API is running at the address in the baseUrl variable.\n\nHOW TO DO IT\n1. Send the requests one at a time with Send, from top to bottom.\n2. Read the description of each request. It states the expected result.\n3. Compare with the response and note the actual result and pass/fail.\n\nThe test is manual. That is why there are no test scripts: you judge the responses yourself.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" },
+    { "key": "password", "value": "TestSecret1!" },
+    { "key": "startTime", "value": "2026-01-01T12:00:00Z" },
+    { "key": "futureTime", "value": "2030-01-01T12:00:00Z" }
+  ],
+  "item": [
+    {
+      "name": "1. Setup: log in as Anna",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"seller.anna@example.test\",\n  \"password\": \"{{password}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auth/login",
+        "description": "Logs in as Anna. Postman saves the cookie automatically.\n\nExpected: 200 OK, and user.id is 2.\n\nIf you get 401, the test users are missing. Run seed.sql in that case."
+      }
+    },
+    {
+      "name": "2. Test B2.1: start price missing",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Regel B2 saknas\",\n  \"startTime\": \"{{startTime}}\",\n  \"endTime\": \"{{futureTime}}\",\n  \"description\": \"Manual test\",\n  \"brand\": \"Volvo\",\n  \"model\": \"V70\",\n  \"year\": 2020,\n  \"category\": \"Bilar\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "The startPrice field is not sent at all.\n\nExpected: 400 Bad Request.\n\nAlso check: the error message is about the start price, and is easy to understand."
+      }
+    },
+    {
+      "name": "3. Test B2.2: 0",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Regel B2 noll\",\n  \"startTime\": \"{{startTime}}\",\n  \"endTime\": \"{{futureTime}}\",\n  \"startPrice\": 0,\n  \"description\": \"Manual test\",\n  \"brand\": \"Volvo\",\n  \"model\": \"V70\",\n  \"year\": 2020,\n  \"category\": \"Bilar\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "The start price must be greater than 0, so 0 is not allowed.\n\nExpected: 400 Bad Request.\n\nAlso check: the error message is about the start price, and is easy to understand."
+      }
+    },
+    {
+      "name": "4. Test B2.3: -1",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Regel B2 negativt\",\n  \"startTime\": \"{{startTime}}\",\n  \"endTime\": \"{{futureTime}}\",\n  \"startPrice\": -1,\n  \"description\": \"Manual test\",\n  \"brand\": \"Volvo\",\n  \"model\": \"V70\",\n  \"year\": 2020,\n  \"category\": \"Bilar\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "A negative start price.\n\nExpected: 400 Bad Request.\n\nAlso check: the error message is about the start price, and is easy to understand."
+      }
+    },
+    {
+      "name": "5. Test B2.4: 0.01",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Regel B2 ett öre\",\n  \"startTime\": \"{{startTime}}\",\n  \"endTime\": \"{{futureTime}}\",\n  \"startPrice\": 0.01,\n  \"description\": \"Manual test\",\n  \"brand\": \"Volvo\",\n  \"model\": \"V70\",\n  \"year\": 2020,\n  \"category\": \"Bilar\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "The lowest allowed start price.\n\nExpected: 201 Created."
+      }
+    },
+    {
+      "name": "6. Test B2.5: two decimals",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Regel B2 två decimaler\",\n  \"startTime\": \"{{startTime}}\",\n  \"endTime\": \"{{futureTime}}\",\n  \"startPrice\": 10.55,\n  \"description\": \"Manual test\",\n  \"brand\": \"Volvo\",\n  \"model\": \"V70\",\n  \"year\": 2020,\n  \"category\": \"Bilar\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "The highest allowed number of decimals.\n\nExpected: 201 Created."
+      }
+    },
+    {
+      "name": "7. Test B2.6: three decimals",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Regel B2 tre decimaler\",\n  \"startTime\": \"{{startTime}}\",\n  \"endTime\": \"{{futureTime}}\",\n  \"startPrice\": 10.555,\n  \"description\": \"Manual test\",\n  \"brand\": \"Volvo\",\n  \"model\": \"V70\",\n  \"year\": 2020,\n  \"category\": \"Bilar\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "One decimal too many.\n\nExpected: 400 Bad Request.\n\nAlso check: the error message is about the start price, and is easy to understand."
+      }
+    },
+    {
+      "name": "8. Test B2.7 (extra): start price is plain text",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Regel B2 text\",\n  \"startTime\": \"{{startTime}}\",\n  \"endTime\": \"{{futureTime}}\",\n  \"startPrice\": \"tusen\",\n  \"description\": \"Manual test\",\n  \"brand\": \"Volvo\",\n  \"model\": \"V70\",\n  \"year\": 2020,\n  \"category\": \"Bilar\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "The start price is the word tusen (Swedish for \"thousand\") instead of a number.\n\nExpected: 400 Bad Request, since the error is in the request.\n\nIf you get 500: note it as a deviation. An invalid request should not cause a server error."
+      }
+    },
+    {
+      "name": "9. Check: saved auctions",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "Lists the active auctions, newest first. New auctions therefore end up first in the list.\n\nExpected: 200 OK. First in the list are \"Regel B2 två decimaler\" and \"Regel B2 ett öre\". The auctions from B2.1, B2.2, B2.3, B2.6 and B2.7 are not in the list.\n\nNote: the API does not show the start price in any response. To see what was saved, look in the start_price column of the auctions table."
+      }
+    },
+    {
+      "name": "10. Cleanup: log out",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/login",
+        "description": "Logs out. Also works if you are already logged out.\n\nExpected: 204 No Content."
+      }
+    }
+  ]
+}
