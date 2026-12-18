@@ -170,6 +170,7 @@ data) och `auctionuser` (API:t: endast dataoperationer), skapade för både
 
 **Bud** (`Rules/BidRules.cs`):
 
+- Belopp måste vara större än 0 (400) – D1
 - Belopp högst 2 decimaler
 - Endast buda när auktionen pågår (`start ≤ nu < slut`)
 - Säljaren får inte buda på egen auktion (403)
