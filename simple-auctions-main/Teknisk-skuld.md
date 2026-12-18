@@ -52,9 +52,10 @@
 >   har räknat 46. Regelregistret nedan är avstämt till 47.
 >
 > Kvarvarande skuld efter dessa PR:er: B7 (kategori-minimum), D5/D7 (minsta
-> budhöjning + tabell), D6 (bud i transaktion), C2 (såd-flagga), säkerhet
-> (rate limiting, timing, lösenordspolicy, Dockerfile root) samt
-> remote-DB-koordinater hårkodade i testkoden. Se avsnitten nedan – där
+> budhöjning + tabell), D6 (bud i transaktion), säkerhet
+> (rate limiting, timing, lösenordspolicy, Dockerfile root). C2 är härlett
+> (⚠️ medveten avgränsning). Remote-DB-koordinater är numera konfigurerbara
+> via `E1_APPROVED_REMOTE_TEST_DATABASE` (S5 mildrad). Se avsnitten nedan – där
 > äldre text anger "saknas" för P0/B3/E1–E4/D1 ska ovanstående uppdatering
 > läsas som gällande.
 
@@ -82,14 +83,16 @@
 | | Regler | Andel |
 |---|---|---|
 | ✅ Fullt implementerade | 39 | 83 % |
-| ⚠️ Delvis implementerade | 3 | 6 % |
-| ❌ Saknas | 5 | 11 % |
+| ⚠️ Delvis implementerade | 4 | 9 % |
+| ❌ Saknas | 4 | 9 % |
 
 *Räkning:* CP-arket har 47 reglrader (tidigare text i detta dokument sade 46 –
 avstämmd). Ändringar sedan 16 dec: D1, B3, E2 och regel 22 flyttade till ✅;
-B1/B5 är nu även sparade (PR #56). Kvarvarande ❌: B7, C2, D5, D6, D7.
+B1/B5 är nu även sparade (PR #56); C2 räknas nu som ⚠️ (härledning via
+`ended` + `currentPrice = null`). Kvarvarande ❌: B7, D5, D6, D7.
 Kvarvarande ⚠️: regel 3 (lösenordspolicy), B6 (speccens 1950–2026 mot
-DB-CHECK 1900–2100), C1 (inget beräknat `status`-fält i listsvaret).
+DB-CHECK 1900–2100), C1 (inget beräknat `status`-fält i listsvaret),
+C2 (ingen explicit såd-flagga – medveten avgränsning).
 
 Av de 33 arbetsuppgifterna (CP-arket) är **7 klara, 5 pågående och 21 ej påbörjade**
 (se avsnitt 6). Observera att arkets egna statuskolumner för reglerna är delvis föråldrade
@@ -249,7 +252,7 @@ Kvarvarande skillnader:
 | Regel | Kodens läge |
 |---|---|
 | C1 Status: ej påbörjad/pågående/avslutad/avbruten | ⚠️ Betydligt förbättrad i PR #34: `AuctionRules.GetStatus(start, end, cancelledAt, now)` (+ 6 unitest, bl.a. att avbrott vinner över tid), `cancelled_at` väljs nu ut och exponeras som `cancelledAt` i lista/mine/my-bids, och detaljvyn returnerar `status` + `ended`. Restlucka: listsvaret saknar beräknat `status`-fält per post (klienten kan härleda det ur `cancelledAt` + tiderna) |
-| C2 Avslutad utan bud = "såd" | ❌ Ingen såd/osaldrad-indikation i svaret (listan filtrerar på `status` men har ingen såd-flagga) |
+| C2 Avslutad utan bud = "såd" | ⚠️ Implementerad via härledning: `ended = true` + `currentPrice = null` + `winnerId = null` – ingen explicit såd-flagga (medvetet, YAGNI) |
 | C3 Avbruten → ingen vinnare | ✅ FIX i PR #34: detaljevyn beräknar `ended` ur `GetStatus` (avbrott vinner över tid), så `winnerId` är `null` för avbrutna auktioner även när sluttiden passerat |
 
 **Listing (E2)**: statusfilter + 400 fungerar, men **kategori-filter saknas** (E2 kräver
@@ -309,10 +312,13 @@ Skillnader:
 
 ### 3.7 Dokumentationskillnad (P2)
 
-- **`docs/`-mappen saknas helt** trots att CP-arket (och T1, T2, T7, T9, T25) refererar
-  till `docs/regler.md`, `docs/utforskning.md`, `docs/manualtest.md`,
-  `docs/ai-användning.md` m.m. T1 är markerad *Klar* i arket men leveransen finns inte
-  i repot.
+- ~~**`docs/`-mappen saknas helt**~~ **Åtgärdat 18 dec:** `docs/` finns nu i
+  repot med `regler.md` (T1/T7 – incl. formell avgränsning av B7/D5/D6/D7),
+  `testplan.md` (T10/T12/T21/T27), `testmanus.md` (T2/T9/T24 – manuella
+  manus med faktiska resultat; ersätter `utforskning.md`/`manualtest.md`),
+  `sakerhet.md` (T14), `ai-och-paritet.md` (T25) och `arbetsfordelning.md`
+  (T29). CP-arkets filnamn (`docs/utforskning.md`, `docs/manualtest.md`,
+  `docs/ai-användning.md`) avviker något – se `docs/ai-och-paritet.md`.
 - **README.md: i stort omskrivet och korrekt (PR #54)** – dokumenterar nu Render-driftsättning
   (`https://mai26-simple-auctions.onrender.com`), dependency review, seed-data (8
   användare/8 fordon/8 auktioner/11 bud), de implementerade reglerna (inkl. D2/D3/D4
@@ -446,7 +452,7 @@ Legend: ✅ fullt implementerad · ⚠️ delvis · ❌ saknas
 | ID | Krav (kortat) | Status | Bevis i koden |
 |---|---|---|---|
 | C1 | Status: ej påbörjad/pågående/avslutad/avbruten | ⚠️ | FIX i PR #34: `GetStatus` + `status` i detaljvy + `cancelledAt` i listan; restlucka: inget beräknat `status`-fält i listsvaret |
-| C2 | Avslutad utan bud = "såd" | ❌ | Ingen indikation i svaret |
+| C2 | Avslutad utan bud = "såd" | ⚠️ | Härlett ur `ended` + `currentPrice = null` + `winnerId = null`; ingen explicit flagga (medvetet) |
 | C3 | Avbruten → ingen vinnare | ✅ | FIX i PR #34: `ended` ur `GetStatus` (avbrott vinner), `winnerId` null vid avbrott + 6 unitest |
 
 ### Budregler (D1–D7)
@@ -477,7 +483,7 @@ Legend: ✅ fullt implementerad · ⚠️ delvis · ❌ saknas
 | F1 | Bara admin kan avbryta (401/403/404) | ✅ | `AuctionEndpoints.cs` 58–71 + 7 integrationstest |
 | F2 | Endast ej avslutad/avbruten kan avbrytas (409) | ✅ | `CanBeCancelled` + `FOR UPDATE`-transaktion + tester |
 
-**Totalt: 39 ✅ · 3 ⚠️ · 5 ❌** (av 47; D1/B3/E2/regel 22 numera ✅ sedan 18 dec – B7/C2/D5/D6/D7 kvar som ❌)
+**Totalt: 39 ✅ · 4 ⚠️ · 4 ❌** (av 47; D1/B3/E2/regel 22 numera ✅ sedan 18 dec; C2 numera ⚠️ via härledning – B7/D5/D6/D7 kvar som ❌)
 
 ---
 
@@ -505,8 +511,9 @@ Legend: ✅ fullt implementerad · ⚠️ delvis · ❌ saknas
    inte – skapa fordonet (B1/B5/B6) i samma transaktion som auktionen. Lägg till
    kategori (B3) och minimistartpris per kategori (B7) i valideringen. Justera
    DB-CHECK för årgång till 1950–2026 enligt spec.
-4. **Slutför auktionstatus (C1/C2)** – C1/C3 är i stort klara (PR #34); kvar:
-   beräknat `status`-fält i listsvaret och `sold=false`-indikation för såd (C2).
+4. **Slutför auktionstatus (C1)** – C1/C3 är i stort klara (PR #34); C2 är
+   härlett (⚠️, medveten avgränsning). Kvar: beräknat `status`-fält i
+   listsvaret (C1).
 5. **Kategorifilter i listningen** (E2): `category`-param + `JOIN vehicles`/
    `vehicle_categories` i `GetAll` + 400 vid okänd kategori.
 6. **Polera README.md** – i stort korrekt efter PR #54; ta bort de dubblerade raderna
@@ -562,7 +569,7 @@ Legend: ✅ fullt implementerad · ⚠️ delvis · ❌ saknas
 | T6 | Auktionsskapning | ✅ Klar | ❌ Validerar B1/B2/B5/B6 men mot schemat 500 (saknad `vehicle_id`, 3.1); `description`/`model`/`year` sparas inte; B3/B7 saknas |
 | T7 | Auktionslistning + regler | ✅ Klar | ⚠️ E1/E3/E4 klara, E2 delvis (kategori saknas); C1 i stort exponerad i detaljvy (PR #34), ingen status i listsvaret |
 | T8 | Budflöde | ✅ Klar | ⚠️ 20–22 + D2/D3/D4 klara; D1/D5/D6/D7 saknas (3.4) |
-| T9 | Auktionsavslutning/regelverifiering | ✅ Klar | ⚠️ 16–19 fungerar inkl. C3 (PR #34); C2 (såd) saknas |
+| T9 | Auktionsavslutning/regelverifiering | ✅ Klar | ✅ 16–19 fungerar inkl. C3 (PR #34); C2 härlett via `ended` + `currentPrice = null` (⚠️ medveten avgränsning) |
 | T10 | Avbrytning av auktion | 🔄 Pågående | ✅ F1/F2 fullt implementerade + 7 integrationstest – kan markeras klar |
 | T11 | Postman-samling (20 requests) | 🔄 Pågående | ⚠️ 15 samlingar: CI-samlingen 8 utloggade negativvägar + 14 manuella (a1, f1/f2, rule-10..15, registration/login/create-auction/status/bid) |
 | T12 | Newman i CI | 🔄 Pågående | ⚠️ CI reparerad i PR #37 (secrets); Newman täcker fortfarande inte happy path (3.2) |
