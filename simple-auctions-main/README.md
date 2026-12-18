@@ -291,6 +291,9 @@ dotnet test
   miljövariabeln `E1_TEST_CONNECTION_STRING`:
   - lokal test-DB: `mysql://auctionadmin:<password>@127.0.0.1:3307/simple_auctions`
   - godkänd fjärrtest-DB: kräver dessutom `E1_ALLOW_REMOTE_TEST_DATABASE=true`
+  - vilken fjärr-DB som godkänns styrs av `E1_APPROVED_REMOTE_TEST_DATABASE`
+    (format `host:port/databas`; utan variabeln gäller standardvärdet – byt
+    miljö utan kodändring genom att sätta variabeln i CI/maskin)
   - utan connection string kastar integrationstesterna (de passerar inte tyst).
 - **API-tester (Newman/Postman)** – körs automatiskt i CI; lokalt via
   samlingarna i `postman/`.
