@@ -82,7 +82,7 @@ förutsättningar, testdata, steg, förväntat resultat och faktiskt resultat.
 
 - **Steg:** `GET /api/auctions?sort=endingSoon`, `?sort=bogus`, `?status=ended`, `?category=Bilar`, `?category=bogus`.
 - **Förväntat:** 200 sorterad; 400; 200; 200 filtrerad; 400.
-- **Faktiskt:** stämmar (kategori-filter implementerat PR #60).
+- **Faktiskt:** stämmer (kategori-filter implementerat PR #60).
   Automatiserat: PR #57 integrationstester + `e1-e4-manual-test`.
 
 ## MS-10 – Skapa auktion utan inloggning (regel 10)

@@ -22,7 +22,7 @@ direkt ekonomisk eller juridisk skada, fel i listning/auth är besvärliga men
 
 ## 2. Testmetoder och varför
 
-Testtratten (från snabbast/smallest till långsammast/störst):
+Testtratten (från snabbast/minst till långsammast/störst):
 
 1. **Enhetstester (`Rules/`)** – rena regelfunktioner, ingen DB, fast
    `now()-referens och gränsvärden. Snabb återkoppling; varje affärsregel har
