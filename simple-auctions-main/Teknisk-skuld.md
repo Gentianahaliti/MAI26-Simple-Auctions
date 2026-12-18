@@ -97,8 +97,8 @@ C2 (ingen explicit såd-flagga – medveten avgränsning).
 Av de 33 arbetsuppgifterna (CP-arket) är **7 klara, 5 pågående och 21 ej påbörjade**
 (se avsnitt 6). Observera att arkets egna statuskolumner för reglerna är delvis föråldrade
 (t.ex. anger arket B4/E1–E4 som "Saknas" trots att koden nu implementerar dem).
-Kodverifieringen (avsnitt 4) ger **31 ✅ / 1 ⚠️ / 14 ❌** – D2/D3/D4 och B1/B2/B5/B6 är
-numera implementerade, vilket höjer andelen fullt implementerade regler.
+Kodverifieringen (avsnitt 4) ger **39 ✅ / 4 ⚠️ / 4 ❌** (18 dec 2026) – D1/D2/D3/D4,
+B1–B6 och E1–E4 är numera implementerade, vilket höjer andelen fullt implementerade regler.
 
 ---
 
@@ -117,7 +117,7 @@ Docker (multi-stage Dockerfile, Render), Postman/Newman.
 | `Repositories/` | `UserRepository`, `AuctionRepository` (inkl. transaktion + `FOR UPDATE` vid avbrytning), `BidRepository` – alla med parameteriserad SQL |
 | `Rules/` | `AuctionRules` (namn 1–200, sluttid i framtiden, starttid < sluttid, canBeCancelled, `GetStatus` C1), `BidRules` (2 decimaler, highestBid med tie-break) |
 | `Database/` | `script.sql` (egendatabas `simple_auctions` + `auctionadmin`/`auctionuser`: users, vehicle_categories, vehicles, auctions, bids + index + CHECK, idempotent), `seed.sql` (testdata för `simple_auctions`, TRUNCATE först), `reset.sql` (konsistent igen) |
-| `simple-auctions-main.Tests/` | 13 filer: `dotnet test --list-tests` = **141 testfall** (103 enhet, 4 API med fake-repositorier, 34 integration mot live-DB; 3 integrationstester hopparede pga P0) |
+| `simple-auctions-main.Tests/` | `dotnet test --list-tests` = **198 testfall** (123 enhet, 17 API med fake-repositorier, 58 integration mot live-DB; tidigare hopparede integrationstester återaktiverade i PR #56) |
 | CI | 1 job `validate` (12 steg: checkout, .NET 10, restore/build, xUnit + trx-artifakt, Node 22 + Newman mot lokalt startat API) + 1 job `codeql` (autobuild, C#). Ingen service-container (borta sedan PR #37); DB för tester och API via `secrets.MYSQL_CONNECTION_STRING` |
 
 **Funktionalitet som faktiskt fungerar (verifierad i kod):**
@@ -383,7 +383,7 @@ Skillnader:
   (baseUrl `https://mai26-simple-auctions.onrender.com`).
 - **README:et omskrivet** (PR #54) så att det speglar koden och själv dokumenterar
   kända avvikelser (P0:bristen, saknade regler) – "Kända avvikelser"-sektionen.
-- **141 testfall** (103 enhet / 4 API / 34 integration) med gränsvärden, fast `now`-referens
+- **198 testfall** (123 enhet / 17 API / 58 integration) med gränsvärden, fast `now`-referens
   och städade integrationstester.
 
 ---
@@ -587,7 +587,7 @@ Legend: ✅ fullt implementerad · ⚠️ delvis · ❌ saknas
 | T24 | AI-dokumentation | ❌ Ej | ⚠️ `docs/ai-användning.md` saknas |
 | T25 | AI-assisterad kodgenerering | ❌ Ej | ⚠️ Kan ej verifieras utan `docs/`; koden är i huvudsak handwritten-stil |
 | T26 | Teststrategi | ❌ Ej | ⚠️ Strategi syns i praktiken (enhet/API/integration) men ej dokumenterad |
-| T27 | Regressionstester | ❌ Ej | ⚠️ 141 testfall finns; gap: E1–E4, D1/D5/D6/D7 otestade (3.6) |
+| T27 | Regressionstester | ❌ Ej | ⚠️ 198 testfall finns; E1–E4, D2–D4 och B1–B6 testade; D5/D6/D7/B7 avgränsade (3.6) |
 | T28 | README | ❌ Ej | ✅ I stort korrekt efter PR #54 (Render, dependency review, seed, kända avvikelser); mindre dupliceringar kvar (3.7) |
 | T29 | Git-flöde | 🔄 Pågående | ✅ PR-flöde fungerat (31+ mergar); 4 omiddade remote-grenar kvar |
 | T30 | API-dokumentation (OpenAPI) | ❌ Ej | ❌ Saknas (ingen Swashbuckle/`MapOpenApi`-konfiguration) |
