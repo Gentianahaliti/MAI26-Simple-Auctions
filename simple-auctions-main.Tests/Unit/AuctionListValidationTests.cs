@@ -28,4 +28,13 @@ public class AuctionListValidationTests
             () => CreateRepository().GetAll(status: "unknown"));
         Assert.Equal("status", exception.ParamName);
     }
+
+    [Fact]
+    [Trait("Rule", "E2")]
+    public async Task UnknownCategoryIsRejectedBeforeDatabaseAccess()
+    {
+        var exception = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
+            () => CreateRepository().GetAll(category: "Motorcycle"));
+        Assert.Equal("category", exception.ParamName);
+    }
 }
