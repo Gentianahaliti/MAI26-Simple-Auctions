@@ -67,6 +67,18 @@
         {
           "name": "6. Unknown status",
           "request": { "method": "GET", "url": "{{baseUrl}}/api/auctions?status=unknown", "description": "Expected: 400 Bad Request." }
+        },
+        {
+          "name": "7. Filter by category",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/auctions?status=active&category=Bilar", "description": "Expected: 200 OK. Only active auctions with category Bilar are returned." }
+        },
+        {
+          "name": "8. Filter by status and category",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/auctions?status=active&category=Personbil", "description": "Expected: 200 OK. Only active auctions in Personbil are returned." }
+        },
+        {
+          "name": "9. Unknown category",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/auctions?category=Motorcycle", "description": "Expected: 400 Bad Request." }
         }
       ]
     },
