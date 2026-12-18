@@ -67,11 +67,41 @@ enhetstesterna.
 - **Driftsatt miljö:** Render, verifieras med
   `deployed.postman_environment.json`.
 
-## 4. Resultat, avvikelser och kvarvarande begränsningar
+## 4. Felanalys: kod, test, testdata eller miljö? (T21)
+
+När tester misslyckats har vi klassificerat felet i en av fyra kategorier och
+verifierat rättningar med regressionstester:
+
+| Exempel | Kategori | Slutsats |
+|---|---|---|
+| Registrering gav 500 (`first_name` NOT NULL utan default) | **Kod/schema** | Schemadiskrepans – kolumnerna gjorda NULLbara (`f862329`); regressionsverifiering i manuellt manus MS-01 |
+| `POST /api/auctions` gav 500 (saknat `vehicle_id`) | **Kod/schema** | P0 – fixad i PR #56 (transaktion med `vehicles` + `auctions`); 3 återaktiverade integrationstester verifierar |
+| Bud med belopp 0 gav 500 i stället för 400 | **Kod** | D1 saknades i `BidRules.Validate` – implementerad 18 dec med `BidAmountRuleTests` |
+| Integrationstester kastar utan `E1_TEST_CONNECTION_STRING` | **Miljö** | Medvetet designat (passerar inte tyst); löses av CI-secret + `TestDatabaseConnection`-validering |
+| Delad test-DB i CI kan påverkas av andra körningar | **Miljö/testdata** | Mildrat via `DatabaseTestCollection` + concurrency-grupp; testerna städar egen data (GUID-prefix + `finally`) |
+| Manuskript som förväntade 400 för D5/D7 ("för liten höjning") | **Test** | Felet låg i testförväntan – reglerna är avgränsade; manus MS-05 korrigerat |
+
+**Mutationskontroll (avsiktlig feländring, T22):** genomförd 17 dec –
+`BidRules.HighestBid` ändrades till `ThenByDescending(bid => bid.Id)`;
+4 av 7 tester i `BidTieBreakRuleTests` underkändes omedelbart
+(`Expected: 10, Actual: 11`). Koden återskapades (`git checkout`) och alla
+tester blev gröna igen. Slutsats: tie break-regeln är verifierad av
+enhetstesterna.
+
+## 5. Resultat, avvikelser och kvarvarande begränsningar
 
 - **Resultat (18 dec 2026):** 198 testfall (`dotnet test --list-tests`);
   enhets- och API-tester passerar utan DB; integrationstester kräver
   `E1_TEST_CONNECTION_STRING` (kastar annars – de passerar inte tyst).
+- **Rökprov mot driftsatt API (T26, 18 dec 2026):**
+  `https://mai26-simple-auctions.onrender.com` – `GET /` → 200,
+  `GET /api/auctions` → 200, `GET /api/auctions?sort=bogus` → 400,
+  `GET /api/auctions?category=Bilar` → 200, `GET /api/auctions?category=bogus`
+  → 400. Listresponsen innehåller `category`-fältet. Det driftsatta API:t
+  fungerar och speglar dev (E2:s kategorifilter verifierat).
+- **Manuella testmanus (T2/T9/T24):** `docs/testmanus.md` innehåller
+  utforskning, testmanus med faktiska resultat och automatiseringsmappning –
+  filen täcker CP-arkets T2 (`utforskning.md`), T9 (`testmanus.md`) och T24.
 - **Avvikelser som upptäckts och åtgärdats:** registrerings-500
   (`first_name`/`last_name` NOT NULL, commit `f862329`); P0
   `POST /api/auctions` → 500 (PR #56); D1 500 → 400 (18 dec).

@@ -23,6 +23,11 @@ när tiden går ut. Köp nu och förlängning stöds **inte** (medveten avgräns
 | – | Admin-behörighet krävs för att avbryta auktion (F1) | Implementerad |
 | – | Vem som får skapa auktioner: alla inloggade användare | Implementerat |
 
+> **Beslut (T1 – e-post som användarnamn):** huvuduppgiften säger "logga in
+> med användarnamn och lösenord". I denna tjänst är **e-postadressen
+> användarnamnet** – det finns inget separat användarnamnsfält. Inloggning
+> sker alltså med e-post + lösenord via `POST /api/auth/login`.
+
 ## 3. Auktionsregler
 
 | Regel | Beskrivning | Status |
@@ -35,7 +40,7 @@ när tiden går ut. Köp nu och förlängning stöds **inte** (medveten avgräns
 | B6 | Årgång: kod validerar 1900–nästa år; DB-CHECK 1900–2100. **Avvikelse mot spec (1950–2026) – se avsnitt 6** | Implementerad (avvikelse) |
 | B7 | Startpris ≥ kategoriens `min_start_price` | **Avgränsad – se avsnitt 5.1** |
 | C1 | Status härleds: `cancelled` > `upcoming` (nu < start) > `ended` (nu ≥ slut) > `active` | Implementerad |
-| C2 | Avslutad utan bud markeras som "såld" | **Avgränsad – se avsnitt 6** |
+| C2 | Avslutad auktion utan bud är osåld | Implementerad via härledning – se avsnitt 6 |
 | C3 | Avbruten auktion har ingen vinnare (avbrott vinner över tid) | Implementerad |
 | F1 | Endast admin kan avbryta (401/403/404) | Implementerad |
 | F2 | Endast ej avslutad/avbruten auktion kan avbrytas (409) | Implementerad |
@@ -76,9 +81,13 @@ för den valda kategorin ska avvisas med 400.
 | Sportbil | 50 000 |
 | Personbil | NULL (inget minimum – medvetet beslut) |
 
-> **Notera motsägelse:** CP-arket anger "Yrkesfordon 20 000" och "Minimum för
-> Bilar saknas". Seed-värdena ovan (25 000 / 10 000) är fattat beslut och
-> gäller tills gruppen formellt fastställer annat. Se `docs/ai-och-paritet.md`.
+> **Notera motsägelser (CP-arket vs seed):** CP-arket anger "Yrkesfordon
+> 20 000", "Personbil 10 000" och "Minimum för Bilar saknas" – men
+> `Database/script.sql` seedar redan **bilar 10 000, yrkesfordon
+> 25 000, sportbilar 50 000, personbil NULL**. Seed-värdena ovan är fattat
+> beslut (de finns i den körbara databasen) och gäller tills gruppen
+> formellt fastställer annat. Motsägelsen är dokumenterad i
+> `docs/ai-och-paritet.md`.
 
 **Implementationsplan (~10 rader):** i `AuctionEndpoints.Create`, efter B3-validering,
 slå upp kategorins `min_start_price` och jämför med `startPrice`; NULL = ingen kontroll.
@@ -121,8 +130,13 @@ svårt att göra pålitligt i CI mot delad DB; rekommenderas med isolerad DB.
 - **B6 årgång:** spec säger 1950–2026; kod säger 1900–nästa år; DB-CHECK
   1900–2100. Avvikelsen dokumenterad, ej åtgärdad (ändra DB-CHECK kräver
   migration).
-- **C2 "såld"-flagga:** avslutad auktion utan bud har ingen explicit
-  såd/osaljd-indikation i svaret (klient kan härleda: `ended && currentPrice == null`).
+- **C2 "osåld" utan explicit flagga:** CP-arket räknar C2 som implementerat
+  ("Avslutad auktion utan bud är osåld"). Det stämmer via **härledning**:
+  svaret innehåller `ended = true` och `currentPrice = null` (samt
+  `winnerId = null`) när en avslutad auktion saknar bud – klienten kan alltså
+  avgöra att den är osåld utan en separat flagga. En explicit `sold`/`osåld`-
+  flagga har medvetet inte lagts till (YAGNI); härledningen är dokumenterad
+  här och i `docs/testmanus.md` MS-04.
 - **Login svarar 200** med användarobjekt (spec-arket anger 204) –
   dokumenterad avvikelse i README.
 - **Inget köp nu / ingen anti-sniping-förlängning:** medveten avgränsning

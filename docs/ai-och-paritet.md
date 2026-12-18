@@ -30,6 +30,9 @@ Vi har arbetat med fyra källor och jämfört dem löpande:
 | "Yrkesfordon 20 000" / "Minimum för Bilar saknas" (B7) | Seed har 25 000 / 10 000 | Kanoniska värden = seed (`docs/regler.md` 5.1); motsägelsen dokumenterad |
 | T1 "Klar" med leverabel `docs/regler.md` | Filen fanns inte i repot | Skapad 18 dec (detta dokument-set) |
 | 47 (arket) vs 46 (Teknisk-skuld) regler | Arket har 47 reglrader | Avstämt till 47 i `Teknisk-skuld.md` |
+| Databasändringar-arket planerar kolumner på `auctions` (description, model, year, category_id) + tabell `categories` | Implementationen använder i stället `vehicles` + `vehicle_categories` (det ursprungliga WeeHorse-schemat) – fordonsskapet sköts av `AuctionRepository.Create` i en transaktion (PR #56) | Koden gäller; arket är en tidigare plan som åsidosatts till förmån för befintligt schema |
+| T8 anger leverabeln `Database/test-data.sql` | Repot har `Database/seed.sql` (samma syfte: känd, återställbar testdata) | Namnavvikelse dokumenterad; `seed.sql` gäller |
+| Arkets filnamn `docs/utforskning.md`, `docs/manualtest.md`, `docs/ai-användning.md` | Skapade filer heter `testmanus.md` (täcker T2/T9/T24) och `ai-och-paritet.md` (T25) | Mappning dokumenterad här; innehållet är detsamma |
 
 **Underlag som uppdaterades till följd av granskningen:** `Teknisk-skuld.md`
 (P0 stängd, B3/E1–E4/E2 klara, 198 testfall, 39/3/5), `docs/regler.md`

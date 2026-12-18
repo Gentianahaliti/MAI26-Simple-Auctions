@@ -16,6 +16,7 @@ CodeQL + dependency review), Docker → Render.
 | `simple-auctions-main/` | API:t (denna README) |
 | `simple-auctions-main.Tests/` | Enhets-, integrations- och API-tester |
 | `postman/` | Postman-samlingar och -miljöer (manuella och för CI) |
+| `docs/` | Regler, testplan, testmanus, säkerhet, AI/paritet, arbetsfördelning |
 | `.github/workflows/` | `ci.yml` och `dependency-review.yml` |
 
 ## Krav
