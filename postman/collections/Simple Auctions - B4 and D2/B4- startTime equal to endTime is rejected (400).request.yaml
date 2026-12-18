@@ -1,0 +1,35 @@
+$kind: http-request
+name: "B4: startTime equal to endTime is rejected (400)"
+url: "{{baseUrl}}/api/auctions"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "B4 equal start and end",
+      "startTime": "{{b4EqualStart}}",
+      "endTime": "{{b4EqualEnd}}",
+      "startPrice": 100,
+      "brand": "Volvo",
+      "model": "V60",
+      "description": "B4 automated validation vehicle",
+      "year": 2022,
+      "category": "Personbil"
+    }
+scripts:
+  - type: beforeRequest
+    code: |-
+      const sameTime = new Date(Date.now() + 7200000).toISOString();
+      pm.collectionVariables.set('b4EqualStart', sameTime);
+      pm.collectionVariables.set('b4EqualEnd', sameTime);
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('B4: equal startTime and endTime returns HTTP 400', function () {
+        pm.response.to.have.status(400);
+        pm.expect(pm.response.json().message).to.include('Start time must be before end time');
+      });
+    language: text/javascript
+order: 5000

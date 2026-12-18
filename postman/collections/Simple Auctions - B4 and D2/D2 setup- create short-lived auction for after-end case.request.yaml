@@ -1,0 +1,35 @@
+$kind: http-request
+name: "D2 setup: create short-lived auction for after-end case"
+url: "{{baseUrl}}/api/auctions"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "D2 short-lived auction",
+      "startTime": "{{d2EndedStart}}",
+      "endTime": "{{d2EndedEnd}}",
+      "startPrice": 100,
+      "brand": "Volvo",
+      "model": "V60",
+      "description": "D2 automated validation vehicle",
+      "year": 2022,
+      "category": "Personbil"
+    }
+scripts:
+  - type: beforeRequest
+    code: |-
+      const now = Date.now();
+      pm.collectionVariables.set('d2EndedStart', new Date(now - 60000).toISOString());
+      pm.collectionVariables.set('d2EndedEnd', new Date(now + 10000).toISOString());
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('D2 setup: short-lived auction is created (201)', function () {
+        pm.response.to.have.status(201);
+        pm.collectionVariables.set('d2EndedAuctionId', pm.response.json().id);
+      });
+    language: text/javascript
+order: 10000

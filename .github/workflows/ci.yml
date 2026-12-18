@@ -89,6 +89,13 @@ jobs:
           --environment postman/ci.postman_environment.json
           --reporters cli
 
+      - name: Run Newman B4 and D2 tests
+        run: >-
+          newman run postman/b4-d2-postman_collection.json
+          --environment postman/ci.postman_environment.json
+          --reporters cli
+          --delay-request 2000
+
       - name: Stop API
         if: always()
         run: |
