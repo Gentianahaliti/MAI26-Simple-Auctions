@@ -17,7 +17,7 @@ Enligt CP-arkets *Ansvarig*-kolumn (samma lista som i README:n, sektion
 | Negar | B4, C1, D2 |
 | Lara | A1, F1, F2 |
 
-> Regel 9 (logout) är osäker i arket (Ansvarig-cellen tom) – tillsagd Gentiana
+> Regel 9 (logout) är osäker i arket (Ansvarig-cellen tom) – tilldelad Gentiana
 > utifrån grannraderna 7–8; gruppen verifierar.
 > Regeldokumentation: `docs/regler.md`. Testmappning: `docs/testplan.md` och
 > `docs/testmanus.md`.
@@ -26,7 +26,7 @@ Enligt CP-arkets *Ansvarig*-kolumn (samma lista som i README:n, sektion
 
 - **`Arbetsuppgifter` (T1–T33)** är gruppens plan – prioriteringar, beroenden
   och leverabler – och refereras av inlämningskraven. **Behålls.**
-- **`Blad1`** är en personlig arbetslogg (completions-poster) och **ersätter
+- **`Blad1`** är en personlig arbetslogg (avklarade poster) och **ersätter
   inte** `Arbetsuppgifter`.
 - Båda bladen speglas i Markdown-filerna i `docs/`; excelfilen själv ligger
   utanför repot (SharePoint).

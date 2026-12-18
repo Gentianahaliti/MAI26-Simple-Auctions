@@ -12,7 +12,7 @@ förutsättningar, testdata, steg, förväntat resultat och faktiskt resultat.
 
 - **Förutsättningar:** API igång, tom e-post i test-DB.
 - **Testdata:** `POST /api/users` `{ "email": "ny@example.test", "password": "TestSecret1!", "firstName": "Nyheter", "lastName": "Användare" }`
-- **Steg:** 1. Skicka requesten. 2. Skicka samma again.
+- **Steg:** 1. Skicka requesten. 2. Skicka samma igen.
 - **Förväntat:** 201 + användarobjekt (hash aldrig med); andra gången 409/400.
 - **Faktiskt resultat:** **AVVIKELSE FUNNEN** – 500 pga `first_name` NOT NULL
   utan default. Åtgärdad: kolumnerna gjorda NULLbara i `script.sql`
@@ -42,7 +42,8 @@ förutsättningar, testdata, steg, förväntat resultat och faktiskt resultat.
 - **Förutsättningar:** seed-data (auktion 5 = ended med bud, 6 = ended utan bud, 7 = cancelled, 8 = likabud).
 - **Steg:** `GET /api/auctions/5`, `/6`, `/7`, `/8`, `/1`.
 - **Förväntat:** 5: ended + vinnare id 4; 6: ended utan vinnare; 7: cancelled utan vinnare; 8: ended, vinnare = tidigare bud (id 5); 1: active + currentPrice 12500.50.
-- **Faktiskt:** stämmer. C2 ("såld"-flagga) saknas – avgränsad (`docs/regler.md` avsnitt 6).
+- **Faktiskt:** stämmer. C2 ("osåld") härleds via `ended` + `currentPrice = null` –
+  ingen separat flagga (medvetet; se `docs/regler.md` avsnitt 6).
 
 ## MS-05 – Budregler (D1/D4)
 

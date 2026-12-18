@@ -25,7 +25,7 @@
 > - **P0 är FIXAD (PR #56, B3):** `AuctionRepository.Create` skriver nu till
 >   `vehicles` (brand/model/description/year/category) i samma transaktion som
 >   `auctions`-INSERT:et – `POST /api/auctions` fungerar (201). B1/B5/B6
->   sparas numera. De 3 tidigare hopparede integrationstesterna är
+>   sparas numera. De 3 tidigare uteslutna integrationstesterna är
 >   återaktiverade.
 > - **B3 kategori implementerad (PR #56):** `CreateAuctionDto` har `Brand` +
 >   `Category`, ny `VehicleCategoryRules.cs`, validering i endpoint +
@@ -65,14 +65,14 @@
 
 | # | Skuld | Kvar (fil) | Påverkan | Prioritet |
 |---|---|---|---|---|
-| 1 | ~~**POST `/api/auctions` kraschar mot schemat**~~ **FIXAD (PR #56):** `AuctionRepository.Create` skriver nu till `vehicles` + `auctions` i en transaktion; 201 fungerar, B1/B5/B6 sparas, 3 tidigare hopparede integrationstester återaktiverade | `Repositories/AuctionRepository.cs` (rad 172–192) | ~~Auktioner kan inte skapas~~ → fungerar | ~~**P0**~~ **Stängd** |
+| 1 | ~~**POST `/api/auctions` kraschar mot schemat**~~ **FIXAD (PR #56):** `AuctionRepository.Create` skriver nu till `vehicles` + `auctions` i en transaktion; 201 fungerar, B1/B5/B6 sparas, 3 tidigare uteslutna integrationstester återaktiverade | `Repositories/AuctionRepository.cs` (rad 172–192) | ~~Auktioner kan inte skapas~~ → fungerar | ~~**P0**~~ **Stängd** |
 | 2 | **CI: reparerat (PR #37) men osäkra förutsättningar** – tester och API delar en externa test-DB utan isolering, remote-koordinater är hårkodade i testkoden, och hela pipelinen faller om secret saknas. Nytt: `dependency-review.yml` blockerar svåra beroenden (severity ≥ high) | `.github/workflows/ci.yml`, `.github/workflows/dependency-review.yml`, `simple-auctions-main.Tests/Integration/TestDatabaseConnection.cs` | Testdata kan hamna i delad skoldatabas; miljöbyte kräver kodändring | **P1** |
 | 3 | `reset.sql` är förstörande (`DROP DATABASE`) – konsistent med schemat igen, men skyddet är bara text | `Database/reset.sql` | Risk att radera en delad/produktions-DB med ett misstag | **P3** |
 | 4 | **Budreglerna nästan klara**: D1 (belopp > 0) är nu implementerad (400) med `BidAmountRuleTests`. Kvar: D5/D7 (minsta ökning per prisklass) och D6 (bud i transaktion) – formellt avgränsade, se `docs/regler.md` | `Rules/BidRules.cs`, `Endpoints/BidEndpoints.cs`, `Repositories/BidRepository.cs` | Minsta budhöjning saknas; samtidiga lika bud kan dubbelgodkännas | **P1** |
 | 5 | ~~Auktions-skapandet validerar men sparar inte fordonsskapet~~ **FIXAD (PR #56):** fordon + kategori skrives nu. Kvar: B7 (minimistartpris per kategori valideras inte) | `Endpoints/AuctionEndpoints.cs`, `Repositories/AuctionRepository.cs`, `Rules/VehicleCategoryRules.cs` | En auktion med för lågt startpris för kategorin accepteras | **P1** |
 | 6 | **README: i stort omskrivet och korrekt (PR #54)** – dokumenterar Render-driftsättning, dependency review, seed-data, implementerade regler och kända avvikelser. Kvar: duplicatede rader (`reset.sql`/`POST …/bids`/Databas och regler) och `docker-compose`-referensen (filen finns inte) | `simple-auctions-main/README.md` | Mindre missvisande; T28 (README) i stort uppfyllt | **P3** |
 | 7 | Inga migrationer/versionhantering; två parallella schemamål (lokal `simple_auctions` + remote `user04`) som ingen håller i synk; `seed.sql`/`reset.sql` är destruktiva mot delade miljöer | `Database/` | Schemaförändringar kan inte spåras; ett misstag tömer/raderar en delad DB | **P2** |
-| 8 | **198 testfall** (`dotnet test --list-tests`, 18 dec 2026, inkl. D1-fix). Tidigare hopparede integrationstester är återaktiverade (PR #56). E1–E4 har nu tester (PR #57), D2/D3/B4 har API- och integrationstester (PR #59/#61). Kvar: D5/D6/D7 otestade (saknas som regel), ingen coverage-rapport | `simple-auctions-main.Tests/*` | Tester kräver rätt miljö eller de kastar; CI delar extern test-DB (se #2) | **P2** |
+| 8 | **198 testfall** (`dotnet test --list-tests`, 18 dec 2026, inkl. D1-fix). Tidigare uteslutna integrationstester är återaktiverade (PR #56). E1–E4 har nu tester (PR #57), D2/D3/B4 har API- och integrationstester (PR #59/#61). Kvar: D5/D6/D7 otestade (saknas som regel), ingen coverage-rapport | `simple-auctions-main.Tests/*` | Tester kräver rätt miljö eller de kastar; CI delar extern test-DB (se #2) | **P2** |
 | 9 | Säkerhet: ingen rate limiting/lockout mot login, timing-läckage i login (känd vs okänd e-post), lösenordspolicy avviker från spec (1–128 tecken istället för 8–255) | `Endpoints/AuthEndpoints.cs`, `Endpoints/UserEndpoints.cs` | Brute-force-möjligt; användarupptäckning via timing; svaga lösenord | **P2** |
 | 10 | Dokumentation: `docs/` skapas nu (regler.md, testplan.md, testmanus.md, sakerhet.md, ai-och-paritet.md, arbetsfordelning.md); Excel-arkets statuskolumner är föråldrade (D1/D5/D6/D7/B7 markerade "Finns" trots saknad kod; B1/B2/B4/B5/B6/D2/D3/D4 markerade "Saknas" trots implementerad kod) | `docs/`, CP-ark | Arket ogiltigt som styrkälla; kod + README + Teknisk-skuld gäller | **P2** |
 | 11 | Newman/Postman: CI kör nu huvudsamlingen (8 negativvägar) **plus** `b4-d2-postman_collection.json` (20 requests, PR #59). **30+ samlingar totalt** i `postman/` (CI, B4/D2, B3, E1–E4, rule-10..15, rule-b1/b2/b5/b6/d3/d4-api-test, registration/login/create-auction/status/bid, a1, f1/f2). Kvar: ingen Newman-körning av `rule-*-api-test` i CI | `postman/`, `.github/workflows/ci.yml` | Fler samlingar än vad CI utnyttjar | **P3** |
@@ -84,7 +84,7 @@
 |---|---|---|
 | ✅ Fullt implementerade | 39 | 83 % |
 | ⚠️ Delvis implementerade | 4 | 9 % |
-| ❌ Saknas | 4 | 9 % |
+| ❌ Saknas | 4 | 8 % |
 
 *Räkning:* CP-arket har 47 reglrader (tidigare text i detta dokument sade 46 –
 avstämmd). Ändringar sedan 16 dec: D1, B3, E2 och regel 22 flyttade till ✅;
@@ -117,7 +117,7 @@ Docker (multi-stage Dockerfile, Render), Postman/Newman.
 | `Repositories/` | `UserRepository`, `AuctionRepository` (inkl. transaktion + `FOR UPDATE` vid avbrytning), `BidRepository` – alla med parameteriserad SQL |
 | `Rules/` | `AuctionRules` (namn 1–200, sluttid i framtiden, starttid < sluttid, canBeCancelled, `GetStatus` C1), `BidRules` (2 decimaler, highestBid med tie-break) |
 | `Database/` | `script.sql` (egendatabas `simple_auctions` + `auctionadmin`/`auctionuser`: users, vehicle_categories, vehicles, auctions, bids + index + CHECK, idempotent), `seed.sql` (testdata för `simple_auctions`, TRUNCATE först), `reset.sql` (konsistent igen) |
-| `simple-auctions-main.Tests/` | `dotnet test --list-tests` = **198 testfall** (123 enhet, 17 API med fake-repositorier, 58 integration mot live-DB; tidigare hopparede integrationstester återaktiverade i PR #56) |
+| `simple-auctions-main.Tests/` | `dotnet test --list-tests` = **198 testfall** (123 enhet, 17 API med fake-repositorier, 58 integration mot live-DB; tidigare uteslutna integrationstester återaktiverade i PR #56) |
 | CI | 1 job `validate` (12 steg: checkout, .NET 10, restore/build, xUnit + trx-artifakt, Node 22 + Newman mot lokalt startat API) + 1 job `codeql` (autobuild, C#). Ingen service-container (borta sedan PR #37); DB för tester och API via `secrets.MYSQL_CONNECTION_STRING` |
 
 **Funktionalitet som faktiskt fungerar (verifierad i kod):**
@@ -275,16 +275,16 @@ kategori + status). E1 (sortering), E3 (mine) och E4 (my-bids) är implementerad
 ### 3.6 Testskillnad (P2)
 
 Testläget är **198 testfall** (`dotnet test --list-tests`, 18 dec 2026, inkl.
-D1-fix och PR #55–#61). Tidigare hopparede integrationstester (P0: saknad
+D1-fix och PR #55–#61). Tidigare uteslutna integrationstester (P0: saknad
 `vehicle_id`) är återaktiverade (PR #56). Tidigare rapporterat: 141 testfall
-vid `4c9720e` (103 enhet, 4 API, 34 integration; 3 hopparede) – siffran är
+vid `4c9720e` (103 enhet, 4 API, 34 integration; 3 uteslutna) – siffran är
 historisk.
 
 | Grupp | Antal | Krav |
 |---|---|---|
 | Enhetstester (rules, DTO, User) | 103 | Ingen DB – kör var som helst |
 | API-tester med fake-repositorier (`AuctionApiTests`) | 4 | Ingen DB – `WebApplicationFactory` + in-memory fakes |
-| Integrationstester (`AdminCancelAuction*`, `BidTieBreak*`, `BidFirstBid*`, `Auction*`) | 34 (3 hopparede) | **Live-MySQL**: lokal `127.0.0.1:3307/simple_auctions` eller explicit godkänd remote `77.42.0.155:3366/user04` (`E1_ALLOW_REMOTE_TEST_DATABASE`, ny `TestDatabaseConnection`-hjälpare + 3 unitest mot den) |
+| Integrationstester (`AdminCancelAuction*`, `BidTieBreak*`, `BidFirstBid*`, `Auction*`) | 34 (3 uteslutna) | **Live-MySQL**: lokal `127.0.0.1:3307/simple_auctions` eller explicit godkänd remote `77.42.0.155:3366/user04` (`E1_ALLOW_REMOTE_TEST_DATABASE`, ny `TestDatabaseConnection`-hjälpare + 3 unitest mot den) |
 
 Skillnader:
 
@@ -297,7 +297,7 @@ Skillnader:
 - **D2/D3/D4 har nu tester** (enhet + integration); D1/D5/D6/D7 är fortfarande
   otestade (D1/D5/D7 saknas som regel; D6 saknas).
 - **B1/B5/B6 har unitest + integrationstester** men 3 av integrationstesterna är
-  hopparede pga P0 (`vehicle_id`): `AuctionEndTimeIntegrationTests` (1) och
+  uteslutna pga P0 (`vehicle_id`): `AuctionEndTimeIntegrationTests` (1) och
   `AuctionSellerIntegrationTests` (2). B2 har test som väntar på P0-fix.
 - **C1 har nu unitest** (6 st mot `GetStatus`, PR #34) men ingen API-/integrationstest
   som verifierar att `status` faktiskt hamnar i svaren.
@@ -495,7 +495,7 @@ Legend: ✅ fullt implementerad · ⚠️ delvis · ❌ saknas
    `vehicle_id` (NOT NULL) saknar fortfarande → 500. Lägg till fordonsskapande
    (skapa `vehicles`-rad i samma transaktion som auktionen, eller förenkla schemat så
    att fälten ligger direkt på `auctions`) och spara `description`/`model`/`year`.
-   Lägg till ett integrationstest som bekräftar 201 (de 3 hopparede testerna kan
+   Lägg till ett integrationstest som bekräftar 201 (de 3 uteslutna testerna kan
    avmarkeras). *Detta är det enda riktigt brutna flödet i `dev`.*
 
    *(Ej-P0 längre: CI repareras i PR #37 via `secrets.MYSQL_CONNECTION_STRING` – kvarvarande
@@ -574,7 +574,7 @@ Legend: ✅ fullt implementerad · ⚠️ delvis · ❌ saknas
 | T11 | Postman-samling (20 requests) | 🔄 Pågående | ⚠️ 15 samlingar: CI-samlingen 8 utloggade negativvägar + 14 manuella (a1, f1/f2, rule-10..15, registration/login/create-auction/status/bid) |
 | T12 | Newman i CI | 🔄 Pågående | ⚠️ CI reparerad i PR #37 (secrets); Newman täcker fortfarande inte happy path (3.2) |
 | T13 | Admin-avbrytning | ✅ Klar | ✅ Stämmer |
-| T14 | Integrationstester | 🔄 Pågående | ✅ 34 integrationstest (3 hopparede pga P0) + testad `TestDatabaseConnection`-hjälpare – kan markeras klar |
+| T14 | Integrationstester | 🔄 Pågående | ✅ 34 integrationstest (3 uteslutna pga P0) + testad `TestDatabaseConnection`-hjälpare – kan markeras klar |
 | T15 | Coverage-rapport/gräns | ❌ Ej | ❌ Saknas (ingen coverlet/coverly-konfiguration) |
 | T16 | Docker | 🔄 Pågående | ⚠️ Dockerfile finns men orferad (ingen CD-jobb) |
 | T17 | CI (build + test) | ❌ Ej | ⚠️ CI-filen finns med test + CodeQL och är reparerad i PR #37 (secret-baserad DB) – statusen "Ej" är felaktig |
@@ -616,7 +616,7 @@ arkstatus – men att T1/T2/T5/T6/T7/T8/T9 "Klar"-märkningar inte håller mot k
    `simple-auctions-main/README.md`, `.github/workflows/ci.yml`, `.gitignore`,
    båda `.csproj`-filerna.
 3. Testprojektet räknades och granskades: 13 filer, `dotnet test --list-tests` =
-   141 testfall (103 enhet, 4 API, 34 integration; 3 integrationstester hopparede pga P0).
+   141 testfall (103 enhet, 4 API, 34 integration; 3 integrationstester uteslutna pga P0).
 4. Varje av de 46 reglarna i CP-arket mappades till konkret kod (fil/rad) och
    markerades ✅/⚠️/❌ utifrån vad koden faktiskt gör – inte vad arket eller
    README:et påstår.
@@ -661,7 +661,7 @@ arkstatus – men att T1/T2/T5/T6/T7/T8/T9 "Klar"-märkningar inte håller mot k
 | Mått | Värde |
 |---|---|
 | Totala koderader (main + tests, .cs) | ~1 800 (607 + 1 208) |
-| Testfall | 141 (103 enhet / 4 API / 34 integration, varav 3 hopparede) |
+| Testfall | 141 (103 enhet / 4 API / 34 integration, varav 3 uteslutna) |
 | Regler i spec | 46 (31 ✅ / 1 ⚠️ / 14 ❌) |
 | Arbetsuppgifter | 33 (7 ✅ / 5 🔄 / 21 ❌) |
 | Endpoints | 14 (3 auth/user, 8 auction, 2 bid, 1 bid-list) |
@@ -680,7 +680,7 @@ av CI.*
 
 Rapporten är genomgranskad och konsistent med `origin/dev` @ `4c9720e`. Alla
 PR-referenser, testantal (141 testfall = 103 enhet + 4 API + 34 integration, varav
-3 hopparede pga P0), Postman-siffror (15 samlingar: 1 CI + 14 manuella), regelstatus
+3 uteslutna pga P0), Postman-siffror (15 samlingar: 1 CI + 14 manuella), regelstatus
 (31 ✅ / 1 ⚠️ / 14 ❌) samt nyckeltalen (13 CI-steg + CodeQL + dependency-review,
 Render-deploy) är verifierade mot källkoden. PR-mappningen stämmer: #34 = C1/C3-status,
 #35 = Postman rule-10..15, #37 = CI, #38 = DB-revert, #40/#41 = `TestDatabaseConnection`,

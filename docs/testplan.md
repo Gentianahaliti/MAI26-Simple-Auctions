@@ -25,7 +25,7 @@ direkt ekonomisk eller juridisk skada, fel i listning/auth är besvärliga men
 Testtratten (från snabbast/minst till långsammast/störst):
 
 1. **Enhetstester (`Rules/`)** – rena regelfunktioner, ingen DB, fast
-   `now()-referens och gränsvärden. Snabb återkoppling; varje affärsregel har
+   `now()`-referens och gränsvärden. Snabb återkoppling; varje affärsregel har
    en egen testfil (t.ex. `BidAmountRuleTests`, `BidTieBreakRuleTests`,
    `VehicleCategoryRuleTests`). Valdes eftersom reglerna är isolerbara
    statiska funktioner – mockning behövs inte.
@@ -46,13 +46,6 @@ Testtratten (från snabbast/minst till långsammast/störst):
 **Manuellt/utforskande:** ekvivalensklasser och gränsvärden användes vid
 design av testfallen (t.ex. D1: 0, −0,01, 0,01; B2: startpris ± 0,01).
 Manus och resultat: se `docs/testmanus.md`.
-
-**Mutationskontroll (avsiktlig feländring, T22):** genomförd 17 dec –
-`BidRules.HighestBid` ändrades till `ThenByDescending(bid => bid.Id)`;
-4 av 7 tester i `BidTieBreakRuleTests` underkändes omedelbart
-(`Expected: 10, Actual: 11`). koden återskapades (`git checkout`) och alla
-tester blev gröna igen. Slutsats: tie break-regeln är reality-testad av
-enhetstesterna.
 
 ## 3. Testdata och testmiljö
 

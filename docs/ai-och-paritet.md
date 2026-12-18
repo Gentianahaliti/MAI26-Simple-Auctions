@@ -35,7 +35,7 @@ Vi har arbetat med fyra källor och jämfört dem löpande:
 | Arkets filnamn `docs/utforskning.md`, `docs/manualtest.md`, `docs/ai-användning.md` | Skapade filer heter `testmanus.md` (täcker T2/T9/T24) och `ai-och-paritet.md` (T25) | Mappning dokumenterad här; innehållet är detsamma |
 
 **Underlag som uppdaterades till följd av granskningen:** `Teknisk-skuld.md`
-(P0 stängd, B3/E1–E4/E2 klara, 198 testfall, 39/3/5), `docs/regler.md`
+(P0 stängd, B3/E1–E4/E2 klara, 198 testfall, 39/4/4), `docs/regler.md`
 (nytt), `docs/testplan.md` (nytt), `docs/testmanus.md` (nytt), README
 (D1 dokumenterad) samt den individuella rapporten. Detta är kravet "dokumentera
 ett exempel där en förändring eller granskning lett till att ni uppdaterat
@@ -52,7 +52,7 @@ och README:et var båda felaktiga på olika sätt; endast kodkörning
   (t.ex. D5/D7 som inte finns i koden) togs bort eller dokumenterades som
   avvikelser.
 - **D1-fixen (18 dec):** testerna skrevs före/med koden (TDD);
-  mutationskontroll visade att testerna faktiskt upptäcker felet (se `docs/testplan.md` avsnitt 2).
+  mutationskontroll visade att testerna faktiskt upptäcker felet (se `docs/testplan.md` avsnitt 4).
 - **Allt AI-genererat** har körts i `dotnet test` och/eller Newman innan
   merge; ingen ändring antagits enbart på AI:s ord.
 - **Paritet verifieras löpande:** `Teknisk-skuld.md` uppdateras vid varje

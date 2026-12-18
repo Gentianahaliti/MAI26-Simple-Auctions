@@ -173,7 +173,7 @@ data) och `auctionuser` (API:t: endast dataoperationer), skapade för både
 
 - Belopp måste vara större än 0 (400) – D1
 - Belopp högst 2 decimaler
-- Endast buda när auktionen pågår (`start ≤ nu < slut`)
+- Endast bud när auktionen pågår (`start ≤ nu < slut`)
 - Säljaren får inte buda på egen auktion (403)
 - Första budet måste vara minst startpriset
 - Lika bud: det tidigaste (lägsta id) vinner
@@ -205,7 +205,7 @@ registrering – ingen self-promotion). Endast admin kan avbryta auktioner.
 **Statusvärden (`?status=`):** `active` (standard), `upcoming`, `ended`, `cancelled`.
 Okända värden ger 400.
 
-**Försålkroppar:**
+**Förfrågningskroppar:**
 
 Registrering / login:
 
@@ -373,7 +373,7 @@ och godkänt listan över individuella bidrag.
 | Lara | A1, F1, F2 |
 
 > Reglarna avser CP-arkets regel-ID:n (se `docs/regler.md` för beskrivningar).
-> Varje författare bör verifiera att sin egen rad stämmer med det egna arbete i
+> Varje författare bör verifiera att sin egen rad stämmer med det egna arbetet i
 > repositoryt.
 
 ### Ytterligare underlag

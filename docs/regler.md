@@ -1,7 +1,7 @@
 # Auktionsregler och krav – Simple Auctions
 
 **Giltig från:** 18 december 2026, `dev` (leveransversion se git-tagg)
-**Auktionstyp:** Engelsk auktion (stigande) for fordon
+**Auktionstyp:** Engelsk auktion (stigande) för fordon
 **Källa till sanning:** detta dokument + kod + tester. Där källorna skiljer sig
 gäller koden för faktiskt beteende och detta dokument för avgränsade/planerade
 regler (se `docs/ai-och-paritet.md` för paritet genomgång).
@@ -58,7 +58,6 @@ när tiden går ut. Köp nu och förlängning stöds **inte** (medveten avgräns
 | D7 | Fast tabell för minsta budhöjning per prisintervall | **Avgränsad – se avsnitt 5.2** |
 | 19 | Lika bud: det tidigaste (lägst id) vinner | Implementerad |
 | 17 | Nuvarande pris = högsta bud (null utan bud) | Implementerad |
-| 18 | Vinnare visas endast när auktionen är avslutad (null utan bud) | Implementerad |
 | 18 | Vinnare visas endast när auktionen är avslutad (null utan bud) | Implementerad |
 
 ## 5. Formella avgränsningar (specade men ej implementerade)
