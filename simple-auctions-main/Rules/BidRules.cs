@@ -4,8 +4,13 @@ namespace SimpleAuctions.Rules;
 
 public static class BidRules
 {
+    // Rule D1: the bid amount must be greater than zero (otherwise 400).
+    // Rule 22: the amount may have at most two decimal places (otherwise 400).
+    // Returns null when the amount is valid, otherwise an error message.
     public static string? Validate(decimal amount)
     {
+        if (amount <= 0)
+            return "Bid amount must be greater than zero.";
         if (decimal.Round(amount, 2) != amount)
             return "Amount must have at most two decimal places.";
         return null;

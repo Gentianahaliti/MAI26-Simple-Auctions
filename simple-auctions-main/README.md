@@ -16,6 +16,7 @@ CodeQL + dependency review), Docker → Render.
 | `simple-auctions-main/` | API:t (denna README) |
 | `simple-auctions-main.Tests/` | Enhets-, integrations- och API-tester |
 | `postman/` | Postman-samlingar och -miljöer (manuella och för CI) |
+| `docs/` | Regler, testplan, testmanus, säkerhet, AI/paritet, arbetsfördelning |
 | `.github/workflows/` | `ci.yml` och `dependency-review.yml` |
 
 ## Krav
@@ -170,8 +171,9 @@ data) och `auctionuser` (API:t: endast dataoperationer), skapade för både
 
 **Bud** (`Rules/BidRules.cs`):
 
+- Belopp måste vara större än 0 (400) – D1
 - Belopp högst 2 decimaler
-- Endast buda när auktionen pågår (`start ≤ nu < slut`)
+- Endast bud när auktionen pågår (`start ≤ nu < slut`)
 - Säljaren får inte buda på egen auktion (403)
 - Första budet måste vara minst startpriset
 - Lika bud: det tidigaste (lägsta id) vinner
@@ -203,7 +205,7 @@ registrering – ingen self-promotion). Endast admin kan avbryta auktioner.
 **Statusvärden (`?status=`):** `active` (standard), `upcoming`, `ended`, `cancelled`.
 Okända värden ger 400.
 
-**Försålkroppar:**
+**Förfrågningskroppar:**
 
 Registrering / login:
 
@@ -290,6 +292,9 @@ dotnet test
   miljövariabeln `E1_TEST_CONNECTION_STRING`:
   - lokal test-DB: `mysql://auctionadmin:<password>@127.0.0.1:3307/simple_auctions`
   - godkänd fjärrtest-DB: kräver dessutom `E1_ALLOW_REMOTE_TEST_DATABASE=true`
+  - vilken fjärr-DB som godkänns styrs av `E1_APPROVED_REMOTE_TEST_DATABASE`
+    (format `host:port/databas`; utan variabeln gäller standardvärdet – byt
+    miljö utan kodändring genom att sätta variabeln i CI/maskin)
   - utan connection string kastar integrationstesterna (de passerar inte tyst).
 - **API-tester (Newman/Postman)** – körs automatiskt i CI; lokalt via
   samlingarna i `postman/`.
@@ -348,3 +353,40 @@ några sekunder att svara på den första requesten efter inaktivitet).
 - **Avgränsningar (medvetna):** ingen uppdatering/radering av auktioner eller
   bud (endast skapande + admin-avbrytning), ingen rate limiting på
   inloggning, sessions i minnet (en instans).
+
+## Individuella bidrag
+
+Alla bidragsgivare/författare har följt en plan och ett manus som återfinnes i
+excelfilen: `Planering_prioriterad_arbetsuppgifter-regler-tester`. Här finns
+beskrivet den individuella arbetsfördelningen, vilka regler som implementerats,
+motsvarande tester, och ansvarig person. Alla medförfattare har skrivit, läst,
+och godkänt listan över individuella bidrag.
+
+### Författare / Regler och tester
+
+| Författare | Regler och tester |
+|---|---|
+| Arne Hagman | 10, 11, 12, 13, 14, 15, A2, B1, B2, B5, B6, D3, D4 |
+| Daniel Norberg | 1, 2, 3, 5, 6, B7, C2, C3, D1, D5, D6, D7 |
+| Gentiana | 4, 7, 8, 9, 16, 17, 18, 19, 20, 21, 22, B3, E1, E2, E3, E4 |
+| Negar | B4, C1, D2 |
+| Lara | A1, F1, F2 |
+
+> Reglarna avser CP-arkets regel-ID:n (se `docs/regler.md` för beskrivningar).
+> Varje författare bör verifiera att sin egen rad stämmer med det egna arbetet i
+> repositoryt.
+
+### Ytterligare underlag
+
+- **Arbetsfördelning och individuella bidrag (detaljerad):**
+  `docs/arbetsfordelning.md` – commitfördelning, PR-mappning och per-författarlista.
+- **Testplan:** `docs/testplan.md`
+- **Manuella testmanus med resultat:** `docs/testmanus.md`
+- **Auktionsregler och gränsfall:** `docs/regler.md`
+- **Säkerhetsfynd och åtgärder:** `docs/sakerhet.md`
+- **AI-stöd och paritetstestning:** `docs/ai-och-paritet.md`
+
+> **Om excelfilens ark:** `Arbetsuppgifter` (T1–T33) är gruppens plan och
+> refereras av inlämningskraven; `Blad1` är en personlig arbetslogg och ersätter
+> inte `Arbetsuppgifter`. Båda bladen speglas i Markdown-filerna ovan –
+> excelfilen själv ligger utanför repot (SharePoint).
