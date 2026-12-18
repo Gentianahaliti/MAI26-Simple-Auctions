@@ -1,7 +1,35 @@
 # Arbetsfördelning och individuella bidrag – Simple Auctions
 
-**Underlag:** `git shortlog -sn origin/dev` + PR-historik (PR #9–#61),
-sammanställd 18 december 2026.
+**Underlag:** `git shortlog -sn origin/dev` + PR-historik (PR #9–#61) +
+CP-arket `Planering_prioriterad_arbetsuppgifter-regler-tester` (arket *Regler*,
+kolonnen *Ansvarig*), sammanställd 18 december 2026.
+
+## Författare / Regler och tester
+
+Enligt CP-arkets *Ansvarig*-kolumn (samma lista som i README:n, sektion
+*Individuella bidrag*). Varje författare verifierar sin egen rad.
+
+| Författare | Regler och tester |
+|---|---|
+| Arne Hagman | 10, 11, 12, 13, 14, 15, A2, B1, B2, B5, B6, D3, D4 |
+| Daniel Norberg | 1, 2, 3, 5, 6, B7, C2, C3, D1, D5, D6, D7 |
+| Gentiana | 4, 7, 8, 9, 16, 17, 18, 19, 20, 21, 22, B3, E1, E2, E3, E4 |
+| Negar | B4, C1, D2 |
+| Lara | A1, F1, F2 |
+
+> Regel 9 (logout) är osäker i arket (Ansvarig-cellen tom) – tillsagd Gentiana
+> utifrån grannraderna 7–8; gruppen verifierar.
+> Regeldokumentation: `docs/regler.md`. Testmappning: `docs/testplan.md` och
+> `docs/testmanus.md`.
+
+## Om excelfilens ark (Arbetsuppgifter vs Blad1)
+
+- **`Arbetsuppgifter` (T1–T33)** är gruppens plan – prioriteringar, beroenden
+  och leverabler – och refereras av inlämningskraven. **Behålls.**
+- **`Blad1`** är en personlig arbetslogg (completions-poster) och **ersätter
+  inte** `Arbetsuppgifter`.
+- Båda bladen speglas i Markdown-filerna i `docs/`; excelfilen själv ligger
+  utanför repot (SharePoint).
 
 ## Commitfördelning (origin/dev)
 

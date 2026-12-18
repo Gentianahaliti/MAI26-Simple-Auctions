@@ -353,3 +353,40 @@ några sekunder att svara på den första requesten efter inaktivitet).
 - **Avgränsningar (medvetna):** ingen uppdatering/radering av auktioner eller
   bud (endast skapande + admin-avbrytning), ingen rate limiting på
   inloggning, sessions i minnet (en instans).
+
+## Individuella bidrag
+
+Alla bidragsgivare/författare har följt en plan och ett manus som återfinnes i
+excelfilen: `Planering_prioriterad_arbetsuppgifter-regler-tester`. Här finns
+beskrivet den individuella arbetsfördelningen, vilka regler som implementerats,
+motsvarande tester, och ansvarig person. Alla medförfattare har skrivit, läst,
+och godkänt listan över individuella bidrag.
+
+### Författare / Regler och tester
+
+| Författare | Regler och tester |
+|---|---|
+| Arne Hagman | 10, 11, 12, 13, 14, 15, A2, B1, B2, B5, B6, D3, D4 |
+| Daniel Norberg | 1, 2, 3, 5, 6, B7, C2, C3, D1, D5, D6, D7 |
+| Gentiana | 4, 7, 8, 9, 16, 17, 18, 19, 20, 21, 22, B3, E1, E2, E3, E4 |
+| Negar | B4, C1, D2 |
+| Lara | A1, F1, F2 |
+
+> Reglarna avser CP-arkets regel-ID:n (se `docs/regler.md` för beskrivningar).
+> Varje författare bör verifiera att sin egen rad stämmer med det egna arbete i
+> repositoryt.
+
+### Ytterligare underlag
+
+- **Arbetsfördelning och individuella bidrag (detaljerad):**
+  `docs/arbetsfordelning.md` – commitfördelning, PR-mappning och per-författarlista.
+- **Testplan:** `docs/testplan.md`
+- **Manuella testmanus med resultat:** `docs/testmanus.md`
+- **Auktionsregler och gränsfall:** `docs/regler.md`
+- **Säkerhetsfynd och åtgärder:** `docs/sakerhet.md`
+- **AI-stöd och paritetstestning:** `docs/ai-och-paritet.md`
+
+> **Om excelfilens ark:** `Arbetsuppgifter` (T1–T33) är gruppens plan och
+> refereras av inlämningskraven; `Blad1` är en personlig arbetslogg och ersätter
+> inte `Arbetsuppgifter`. Båda bladen speglas i Markdown-filerna ovan –
+> excelfilen själv ligger utanför repot (SharePoint).
