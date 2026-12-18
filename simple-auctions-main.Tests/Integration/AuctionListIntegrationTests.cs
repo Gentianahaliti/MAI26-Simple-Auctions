@@ -289,6 +289,52 @@ public class AuctionListIntegrationTests
     }
 
     [Fact]
+    [Trait("Rule", "E2")]
+    public async Task GetAllFiltersByCategoryAndStatus()
+    {
+        string connectionString = GetTestConnectionString();
+        string prefix = $"e2-category-{Guid.NewGuid():N}";
+        await using var connection = new MySqlConnection(connectionString);
+        await connection.OpenAsync();
+
+        try
+        {
+            int sellerId = await InsertUserAsync(connection, $"{prefix}-seller@example.test");
+            int carCategoryId = await GetCategoryIdAsync(connection, "bilar");
+            int sportCategoryId = await GetCategoryIdAsync(connection, "sportbilar");
+            DateTime now = DateTime.UtcNow;
+
+            await InsertAuctionAsync(connection, prefix, "active-car", sellerId, carCategoryId,
+                now, now.AddDays(-1), now.AddDays(1));
+            await InsertAuctionAsync(connection, prefix, "active-sport", sellerId, sportCategoryId,
+                now, now.AddDays(-1), now.AddDays(1));
+            await InsertAuctionAsync(connection, prefix, "ended-car", sellerId, carCategoryId,
+                now, now.AddDays(-2), now.AddDays(-1));
+
+            await using var app = await StartApiAsync(connectionString);
+            using var client = CreateClient(app);
+
+            Assert.Equal(new[] { $"{prefix}-active-car" },
+                await GetAuctionNamesAsync(
+                    client,
+                    "/api/auctions?status=active&category=Bilar",
+                    prefix));
+            Assert.Equal(new[] { $"{prefix}-active-sport" },
+                await GetAuctionNamesAsync(
+                    client,
+                    "/api/auctions?status=active&category=Sportbil",
+                    prefix));
+
+            using var response = await client.GetAsync("/api/auctions?category=Motorcycle");
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        }
+        finally
+        {
+            await DeleteTestDataAsync(connection, prefix);
+        }
+    }
+
+    [Fact]
     [Trait("Rule", "E4")]
     public async Task GetMyBidAuctionsRequiresAuthentication()
     {
@@ -376,11 +422,20 @@ public class AuctionListIntegrationTests
 
     private static async Task<int> GetCarCategoryIdAsync(MySqlConnection connection)
     {
+        return await GetCategoryIdAsync(connection, "bilar");
+    }
+
+    private static async Task<int> GetCategoryIdAsync(
+        MySqlConnection connection,
+        string categoryName)
+    {
         await using var command = new MySqlCommand(
-            "SELECT id FROM vehicle_categories WHERE name = 'bilar';", connection);
+            "SELECT id FROM vehicle_categories WHERE name = @category;",
+            connection);
+        command.Parameters.AddWithValue("@category", categoryName);
         object? result = await command.ExecuteScalarAsync();
         return result is null
-            ? throw new InvalidOperationException("The bilar test category is missing.")
+            ? throw new InvalidOperationException($"The {categoryName} test category is missing.")
             : Convert.ToInt32(result);
     }
 

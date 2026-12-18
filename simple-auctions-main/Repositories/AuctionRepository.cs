@@ -9,7 +9,10 @@ public class AuctionRepository(IConfiguration configuration)
     private readonly string connectionString = configuration.GetConnectionString("AuctionDatabase")
         ?? throw new InvalidOperationException("Missing ConnectionStrings:AuctionDatabase");
 
-    public async Task<List<Auction>> GetAll(string sort = "newest", string? status = null)
+    public async Task<List<Auction>> GetAll(
+        string sort = "newest",
+        string? status = null,
+        string? category = null)
     {
         string orderBy = sort switch
         {
@@ -28,6 +31,19 @@ public class AuctionRepository(IConfiguration configuration)
             "cancelled" => "a.cancelled_at IS NOT NULL",
             _ => throw new ArgumentOutOfRangeException(nameof(status), status, "Unknown auction status.")
         };
+        string categoryFilter = "";
+        string? databaseCategory = null;
+        if (!string.IsNullOrWhiteSpace(category))
+        {
+            if (!VehicleCategoryRules.TryGetDatabaseCategory(category, out databaseCategory))
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(category),
+                    category,
+                    "Unknown vehicle category.");
+            }
+            categoryFilter = " AND vc.name = @category";
+        }
 
         await using var connection = new MySqlConnection(connectionString);
         await connection.OpenAsync();
@@ -37,9 +53,13 @@ public class AuctionRepository(IConfiguration configuration)
             FROM auctions a
             INNER JOIN vehicles v ON v.id = a.vehicle_id
             INNER JOIN vehicle_categories vc ON vc.id = v.vehicle_category_id
-            WHERE {statusFilter}
+            WHERE {statusFilter}{categoryFilter}
             ORDER BY {orderBy};
             """, connection);
+        if (databaseCategory is not null)
+        {
+            command.Parameters.AddWithValue("@category", databaseCategory);
+        }
         await using var reader = await command.ExecuteReaderAsync();
         List<Auction> auctions = [];
         while (await reader.ReadAsync())

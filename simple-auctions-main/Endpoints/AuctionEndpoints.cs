@@ -8,17 +8,20 @@ public static class AuctionEndpoints
     public static void MapAuctionEndpoints(this WebApplication app)
     {
         var group = app.MapGroup("/api/auctions");
-        group.MapGet("", async (string? status, string? sort, AuctionRepository repository) =>
+        group.MapGet("", async (string? status, string? sort, string? category, AuctionRepository repository) =>
         {
             try
             {
-                return Results.Ok(await repository.GetAll(sort ?? "newest", status));
+                return Results.Ok(await repository.GetAll(sort ?? "newest", status, category));
             }
             catch (ArgumentOutOfRangeException exception)
             {
-                string message = exception.ParamName == "status"
-                    ? "Unknown status option."
-                    : "Unknown sort option.";
+                string message = exception.ParamName switch
+                {
+                    "status" => "Unknown status option.",
+                    "category" => "Unknown category option.",
+                    _ => "Unknown sort option."
+                };
                 return Results.BadRequest(new { message });
             }
         });
