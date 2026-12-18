@@ -1,0 +1,129 @@
+{
+  "info": {
+    "name": "Rule 14 - Manual test (seller is the logged in user)",
+    "description": "Rule 14: The seller is always the logged in user.\n\nNOTE: the test requires that auctions can be created. If request 3 returns 500, the test is blocked. Note it, and run the test again when the bug has been fixed.\n\nAPPLIES TO THE STARTING VERSION of the code (simple-auctions_startpoint), against the current database with test data from seed.sql.\n\nPREREQUISITES\n- The database is running, and script.sql and seed.sql have been run.\n- The API is running at the address in the baseUrl variable.\n\nHOW TO DO IT\n1. Send the requests one at a time with Send, from top to bottom.\n2. Read the description of each request. It states the expected result.\n3. Compare with the response and note the actual result and pass/fail.\n\nThe test is manual. That is why there are no test scripts: you judge the responses yourself.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" },
+    { "key": "password", "value": "TestSecret1!" },
+    { "key": "futureTime", "value": "2030-01-01T12:00:00Z" }
+  ],
+  "item": [
+    {
+      "name": "1. Setup: log out",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/login",
+        "description": "Logs out. Also works if you are already logged out.\n\nExpected: 204 No Content."
+      }
+    },
+    {
+      "name": "2. Setup: log in as Anna",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"seller.anna@example.test\",\n  \"password\": \"{{password}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auth/login",
+        "description": "Logs in as Anna. Postman saves the cookie automatically.\n\nExpected: 200 OK, and user.id is 2.\n\nIf you get 401, the test users are missing. Run seed.sql in that case."
+      }
+    },
+    {
+      "name": "3. Test 14.1: Anna creates an auction",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Regel 14 Anna\",\n  \"endTime\": \"{{futureTime}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "Anna (id 2) creates an auction.\n\nExpected: 201 Created, and sellerId is 2.\n\nIf you get 500: note it as a deviation. Likely cause: the starting version's code only saves name, end_time and seller_id, but the database also requires vehicle_id, start_time and start_price."
+      }
+    },
+    {
+      "name": "4. Test 14.2: Anna sends Björn's id",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Regel 14 fel säljare\",\n  \"endTime\": \"{{futureTime}}\",\n  \"sellerId\": 3\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "Anna tries to create an auction in Björn's name by sending sellerId 3.\n\nExpected: 201 Created, and sellerId is still 2. The value that was sent should be ignored.\n\nIf you get 500: note it as a deviation. Likely cause: the starting version's code only saves name, end_time and seller_id, but the database also requires vehicle_id, start_time and start_price."
+      }
+    },
+    {
+      "name": "5. Test 14.3: saved seller for Anna's auctions",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "Lists all auctions and shows what has actually been saved. New auctions end up last in the list.\n\nExpected: 200 OK. \"Regel 14 Anna\" and \"Regel 14 fel säljare\" are in the list, and sellerId is 2 on both.\n\nIf tests 14.1 and 14.2 gave 500, there are no new auctions. Write \"Blocked\" in that case."
+      }
+    },
+    {
+      "name": "6. Setup: log out Anna",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/login",
+        "description": "Logs out. Also works if you are already logged out.\n\nExpected: 204 No Content."
+      }
+    },
+    {
+      "name": "7. Setup: log in as Björn",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"seller.bjorn@example.test\",\n  \"password\": \"{{password}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auth/login",
+        "description": "Logs in as Björn. Postman saves the cookie automatically.\n\nExpected: 200 OK, and user.id is 3.\n\nIf you get 401, the test users are missing. Run seed.sql in that case."
+      }
+    },
+    {
+      "name": "8. Test 14.4: Björn creates an auction",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Regel 14 Björn\",\n  \"endTime\": \"{{futureTime}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "Björn (id 3) creates an auction.\n\nExpected: 201 Created, and sellerId is 3.\n\nIf you get 500: note it as a deviation. Likely cause: the starting version's code only saves name, end_time and seller_id, but the database also requires vehicle_id, start_time and start_price."
+      }
+    },
+    {
+      "name": "9. Test 14.5: saved seller for Björn's auction",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "Lists all auctions again.\n\nExpected: 200 OK. \"Regel 14 Björn\" has sellerId 3, and Anna's two auctions still have sellerId 2.\n\nIf test 14.4 gave 500, there is no new auction. Write \"Blocked\" in that case."
+      }
+    },
+    {
+      "name": "10. Cleanup: log out",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/login",
+        "description": "Logs out. Also works if you are already logged out.\n\nExpected: 204 No Content."
+      }
+    }
+  ]
+}

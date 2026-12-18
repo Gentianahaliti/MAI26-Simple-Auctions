@@ -15,6 +15,9 @@ jobs:
   validate:
     name: Restore, build and test
     runs-on: ubuntu-latest
+    concurrency:
+      group: shared-mysql-integration-tests
+      cancel-in-progress: false
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -85,6 +88,13 @@ jobs:
           newman run postman/simple-auctions.postman_collection.json
           --environment postman/ci.postman_environment.json
           --reporters cli
+
+      - name: Run Newman B4 and D2 tests
+        run: >-
+          newman run postman/b4-d2-postman_collection.json
+          --environment postman/ci.postman_environment.json
+          --reporters cli
+          --delay-request 2000
 
       - name: Stop API
         if: always()

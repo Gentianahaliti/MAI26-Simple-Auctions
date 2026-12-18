@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using SimpleAuctions.Models;
 using SimpleAuctions.Repositories;
+using SimpleAuctions.Rules;
 
 namespace simple_auctions_main.Tests;
 
@@ -104,10 +105,68 @@ public class AuctionApiTests : IClassFixture<WebApplicationFactory<Program>>
         {
             name = "Valid Auction",
             startTime,
-            endTime
+            endTime,
+            startPrice = 10000m,
+            description = "Test vehicle",
+            model = "Test model",
+            year = 2020,
+            brand = "Volvo",
+            category = "Bilar"
         });
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("Bilar")]
+    [InlineData("Yrkesfordon")]
+    [InlineData("Sportbil")]
+    [InlineData("Personbil")]
+    public async Task PostAuction_ValidCategory_ReturnsCreated(string category)
+    {
+        await AuthenticateAsync();
+        using var response = await _client.PostAsJsonAsync("/api/auctions", new
+        {
+            name = "Category test",
+            startTime = DateTimeOffset.UtcNow.AddHours(1),
+            endTime = DateTimeOffset.UtcNow.AddDays(1),
+            startPrice = 10000m,
+            description = "Test vehicle",
+            model = "V70",
+            year = 2020,
+            brand = "Volvo",
+            category
+        });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<Auction>();
+        Assert.Equal(category, result?.Category);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("Motorcykel")]
+    [InlineData("Sportbilar")]
+    public async Task PostAuction_MissingOrInvalidCategory_ReturnsBadRequest(string? category)
+    {
+        await AuthenticateAsync();
+        using var response = await _client.PostAsJsonAsync("/api/auctions", new
+        {
+            name = "Category test",
+            startTime = DateTimeOffset.UtcNow.AddHours(1),
+            endTime = DateTimeOffset.UtcNow.AddDays(1),
+            startPrice = 10000m,
+            description = "Test vehicle",
+            model = "V70",
+            year = 2020,
+            brand = "Volvo",
+            category
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        string body = await response.Content.ReadAsStringAsync();
+        Assert.Contains("Category", body);
     }
 
     private static IConfiguration CreateFakeConfig() =>
@@ -140,7 +199,10 @@ public class AuctionApiTests : IClassFixture<WebApplicationFactory<Program>>
     private sealed class FakeAuctionRepository()
         : AuctionRepository(CreateFakeConfig())
     {
-        public override Task<Auction> Create(string name, DateTimeOffset startTime, DateTimeOffset endTime, int userId) =>
-            Task.FromResult(new Auction(1, name, startTime, endTime, userId));
+        public override Task<Auction> Create(
+            string name, DateTimeOffset startTime, DateTimeOffset endTime, decimal startPrice,
+            string brand, string model, string description, int year, string databaseCategory, int userId) =>
+            Task.FromResult(new Auction(1, name, startTime, endTime, userId, null,
+                VehicleCategoryRules.GetApiCategory(databaseCategory)));
     }
 }

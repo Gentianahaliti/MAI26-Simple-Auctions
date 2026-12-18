@@ -1,0 +1,203 @@
+{
+  "info": {
+    "name": "Rule 10 - API test (own user only)",
+    "description": "Rule 10: GET /api/users/{id} requires login and only shows your own user (otherwise 403).\n\nConverted from the xUnit tests in API-test (Regel=10). The responses are checked by test scripts.\n\nPREREQUISITES\n- The database is running, and script.sql has been run.\n- The API is running at the address in the baseUrl variable.\n\nHOW TO RUN\nnewman run postman/rule-10-api-test.postman_collection.json --environment postman/local.postman_environment.json\nOr use Run collection in Postman. The requests depend on each other and must be run in order, from the top.\n\nTEST DATA\nEvery run registers new users with unique email addresses, so the result does not depend on earlier runs. The API can not delete anything, so the data stays in the database. Use a test database.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" },
+    { "key": "password", "value": "Api-Test-Password-123!" }
+  ],
+  "item": [
+    {
+      "name": "1. Setup: register seller",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"sellerEmail\", \"postman-seller-\" + pm.variables.replaceIn(\"{{$guid}}\") + \"@example.test\");",
+                "// Auctions are active by default: started an hour ago, ends in two days",
+                "pm.collectionVariables.set(\"startTime\", new Date(Date.now() - 3600000).toISOString());",
+                "pm.collectionVariables.set(\"futureTime\", new Date(Date.now() + 2 * 86400000).toISOString());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Setup: seller is registered (201)\", function () {",
+                "  pm.response.to.have.status(201);",
+                "});",
+                "pm.collectionVariables.set(\"sellerId\", pm.response.json().id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{sellerEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/users"
+      }
+    },
+    {
+      "name": "2. Setup: register buyer",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"buyerEmail\", \"postman-buyer-\" + pm.variables.replaceIn(\"{{$guid}}\") + \"@example.test\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Setup: buyer is registered (201)\", function () {",
+                "  pm.response.to.have.status(201);",
+                "});",
+                "pm.collectionVariables.set(\"buyerId\", pm.response.json().id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{buyerEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/users"
+      }
+    },
+    {
+      "name": "3. Setup: log in as seller",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Setup: seller is logged in (200)\", function () {",
+                "  pm.response.to.have.status(200);",
+                "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{sellerEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "4. Own user",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"10: own user gives 200 and the right user\", function () {",
+                "  pm.response.to.have.status(200);",
+                "  pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get(\"sellerId\"));",
+                "  pm.expect(pm.response.json().email).to.eql(pm.collectionVariables.get(\"sellerEmail\"));",
+                "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/users/{{sellerId}}"
+      }
+    },
+    {
+      "name": "5. Another user",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"10: another user gives 403\", function () {",
+                "  pm.response.to.have.status(403);",
+                "});",
+                "pm.test(\"10: the response shows nothing about the other user\", function () {",
+                "  pm.expect(pm.response.text()).to.not.include(pm.collectionVariables.get(\"buyerEmail\"));",
+                "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/users/{{buyerId}}"
+      }
+    },
+    {
+      "name": "6. Setup: log out",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Setup: logged out (204)\", function () {",
+                "  pm.response.to.have.status(204);",
+                "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "7. Logged out",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"10: logged out gives 401\", function () {",
+                "  pm.response.to.have.status(401);",
+                "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/users/{{sellerId}}"
+      }
+    }
+  ]
+}

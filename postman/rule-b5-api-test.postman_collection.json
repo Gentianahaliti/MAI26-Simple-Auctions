@@ -1,0 +1,254 @@
+{
+  "info": {
+    "name": "Rule B5 - API test (model required)",
+    "description": "Rule B5: Model is required, 1–100 characters after trimming (otherwise 400).\n\nThe API does not show the model in any response, so the saved value is only checked by the xUnit test.\n\nConverted from the xUnit tests in API-test (Regel=B5). The responses are checked by test scripts.\n\nPREREQUISITES\n- The database is running, and script.sql has been run.\n- The API is running at the address in the baseUrl variable.\n\nHOW TO RUN\nnewman run postman/rule-b5-api-test.postman_collection.json --environment postman/local.postman_environment.json\nOr use Run collection in Postman. The requests depend on each other and must be run in order, from the top.\n\nTEST DATA\nEvery run registers new users with unique email addresses, so the result does not depend on earlier runs. The API can not delete anything, so the data stays in the database. Use a test database.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" },
+    { "key": "password", "value": "Api-Test-Password-123!" },
+    { "key": "longest", "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" }
+  ],
+  "item": [
+    {
+      "name": "1. Setup: register seller",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"sellerEmail\", \"postman-seller-\" + pm.variables.replaceIn(\"{{$guid}}\") + \"@example.test\");",
+                "// Auctions are active by default: started an hour ago, ends in two days",
+                "pm.collectionVariables.set(\"startTime\", new Date(Date.now() - 3600000).toISOString());",
+                "pm.collectionVariables.set(\"futureTime\", new Date(Date.now() + 2 * 86400000).toISOString());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Setup: seller is registered (201)\", function () {",
+                "  pm.response.to.have.status(201);",
+                "});",
+                "pm.collectionVariables.set(\"sellerId\", pm.response.json().id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{sellerEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/users"
+      }
+    },
+    {
+      "name": "2. Setup: log in as seller",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Setup: seller is logged in (200)\", function () {",
+                "  pm.response.to.have.status(200);",
+                "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{sellerEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "3. model missing",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"B5: model missing gives 400\", function () {",
+                "  pm.response.to.have.status(400);",
+                "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"B5 model missing\",\n  \"startTime\": \"{{startTime}}\",\n  \"endTime\": \"{{futureTime}}\",\n  \"startPrice\": 100000,\n  \"description\": \"Test vehicle\",\n  \"brand\": \"Volvo\",\n  \"year\": 2020,\n  \"category\": \"Personbil\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions"
+      }
+    },
+    {
+      "name": "4. empty model",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"B5: empty model gives 400\", function () {",
+                "  pm.response.to.have.status(400);",
+                "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"B5 empty model\",\n  \"startTime\": \"{{startTime}}\",\n  \"endTime\": \"{{futureTime}}\",\n  \"startPrice\": 100000,\n  \"description\": \"Test vehicle\",\n  \"brand\": \"Volvo\",\n  \"model\": \"\",\n  \"year\": 2020,\n  \"category\": \"Personbil\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions"
+      }
+    },
+    {
+      "name": "5. only spaces",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"B5: only spaces gives 400\", function () {",
+                "  pm.response.to.have.status(400);",
+                "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"B5 only spaces\",\n  \"startTime\": \"{{startTime}}\",\n  \"endTime\": \"{{futureTime}}\",\n  \"startPrice\": 100000,\n  \"description\": \"Test vehicle\",\n  \"brand\": \"Volvo\",\n  \"model\": \"   \",\n  \"year\": 2020,\n  \"category\": \"Personbil\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions"
+      }
+    },
+    {
+      "name": "6. 100 characters",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"B5: 100 characters gives 201\", function () {",
+                "  pm.response.to.have.status(201);",
+                "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"B5 100 characters\",\n  \"startTime\": \"{{startTime}}\",\n  \"endTime\": \"{{futureTime}}\",\n  \"startPrice\": 100000,\n  \"description\": \"Test vehicle\",\n  \"brand\": \"Volvo\",\n  \"model\": \"{{longest}}\",\n  \"year\": 2020,\n  \"category\": \"Personbil\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions"
+      }
+    },
+    {
+      "name": "7. 101 characters",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"B5: 101 characters gives 400\", function () {",
+                "  pm.response.to.have.status(400);",
+                "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"B5 101 characters\",\n  \"startTime\": \"{{startTime}}\",\n  \"endTime\": \"{{futureTime}}\",\n  \"startPrice\": 100000,\n  \"description\": \"Test vehicle\",\n  \"brand\": \"Volvo\",\n  \"model\": \"{{longest}}x\",\n  \"year\": 2020,\n  \"category\": \"Personbil\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions"
+      }
+    },
+    {
+      "name": "8. Check: saved auctions",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// The seller is new, so the list contains only what this run has saved",
+                "pm.test(\"B5: only the valid auctions are saved\", function () {",
+                "  pm.response.to.have.status(200);",
+                "  const auctions = pm.response.json();",
+                "  pm.expect(auctions.map(auction => auction.name)).to.have.members([\"B5 100 characters\"]);",
+                "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/auctions/mine"
+      }
+    },
+    {
+      "name": "9. Cleanup: log out",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Cleanup: logged out (204)\", function () {",
+                "  pm.response.to.have.status(204);",
+                "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    }
+  ]
+}

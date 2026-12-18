@@ -1,110 +1,350 @@
 # Simple Auctions
 
-En liten startpunkt för kursprojektet i **Test, integration, leverans**. C#/.NET 10 Minimal API, MySQL och explicita SQL-frågor med MySqlConnector. Strukturen följer [MovieAPI](https://github.com/no92one/MovieAPI) och kursguiderna om REST och sessionsinloggning.
+Kursprojekt för *Test, integration, leverans* — ett API för en engelsk
+(stigande) auktion på fordon: bilar, yrkesfordon, sportbilar och personbilar. Användare
+registrerar sig, loggar in, auktionerar ut fordon, lägger bud och admin kan
+avbryta auktioner.
+
+**Stack:** C#/.NET 10 (Minimal API), MySQL 8 (MySqlConnector, parameteriserad
+SQL), sessionsbaserad inloggning (PBKDF2), xUnit, GitHub Actions (tester +
+CodeQL + dependency review), Docker → Render.
+
+**Repo-innehåll:**
+
+| Sökväg | Innehåll |
+|---|---|
+| `simple-auctions-main/` | API:t (denna README) |
+| `simple-auctions-main.Tests/` | Enhets-, integrations- och API-tester |
+| `postman/` | Postman-samlingar och -miljöer (manuella och för CI) |
+| `.github/workflows/` | `ci.yml` och `dependency-review.yml` |
+
+## Krav
+
+- .NET 10 SDK
+- MySQL 8.0.16 eller nyare
+- `Database/script.sql` körs med ett konto som har privilegiet CREATE USER (t.ex. root)
 
 ## Kom igång
 
-- Du behöver **.NET 10 SDK** och **MySQL 8.0.16** eller senare (t.ex. MySQL 8.4). Om du kör i Docker så kan du använda den med `docker-compose`‑filen som följer med.
+Alla kommandon i avsnittet körs i mappen `simple-auctions-main/`.
 
-1. Klona repositoryt och gå till projektmappen.
-2. Kör **`Database/script.sql`** i din SQL‑klient. Skriptet skapar databas, tabeller och konton utan att radera befintlig data; det är idempotent. För full återställning (endast för testning) kör du först `Database/reset.sql` som tar bort databasen helt.
-3. Skapa ett eget användarkonto med minst läs/skrivbehörighet: 
+1. Klonar repot.
+2. Skapa databasen, tabellerna, fordonskategorierna och databaskontona:
 
-```sql
-CREATE USER 'auctionuser'@'%' IDENTIFIED BY 'byt-till-eget-losenord';
-GRANT SELECT, INSERT, UPDATE, DELETE ON simple_auctions.* TO 'auctionuser'@'%';
-```
+   ```
+   mysql -u root -p < Database/script.sql
+   ```
 
-Anpassa host om MySQL körs i exempelvis Docker.
+   Skriptet är **idempotent och icke-destruktiv** (säkert att köra om;
+   befintlig data bevaras). Det skapar databasen `simple_auctions` (5
+   tabeller), 4 fordonskategorier samt två databaskonton:
 
-4. Konfigurera lokal anslutning via **User‑Secrets** eller miljövariabeln `ConnectionStrings__AuctionDatabase`.
+   - `auctionadmin` – underhåll (schema, index, seed-data). Platshållarlösenord: `BytMigAdmin1!`
+   - `auctionuser` – API:ets konto med minsta privilegier (endast SELECT/INSERT/UPDATE/DELETE). Platshållarlösenord: `BytMigApp1!`
 
-```bash
-dotnet user-secrets set "ConnectionStrings:AuctionDatabase" "Server=localhost;Port=3306;Database=simple_auctions;User ID=auctionuser;Password=byt-till-eget-losenord;"
-dotnet run
-```
+   **Byt platshållarlösenorden innan användning utöver lokalt testande:**
 
-API:et kör på **`http://localhost:5000`** i utvecklingsläge. Du kan också sätta samma connection string som en miljövariabel.
+   ```
+   ALTER USER 'auctionuser'@'localhost' IDENTIFIED BY '<nytt-losenord>';
+   ALTER USER 'auctionuser'@'%' IDENTIFIED BY '<nytt-losenord>';
+   ```
+
+   På en befintlig databas, kör i stället B3-migrationen med databasen
+   vald i MySQL-klienten innan den nya API-versionen startas:
+
+   ```
+   mysql -u <anvandare> -p <databas> < Database/migrations/20261205_b3_personbil_category.sql
+   ```
+
+   `script.sql` uppdaterar inte befintliga tabellers kolumner. Migrationen
+   bevarar befintliga minimipriser, även ett eventuellt pris för personbil.
+
+3. (Valfritt) Ladda känd testdata – se avsnittet *Testdata (seed)*:
+
+   ```
+   mysql -u auctionadmin -p < Database/seed.sql
+   ```
+
+4. Spara connection string (med `auctionuser`-kontot). Checka aldrig in
+   connection strings eller lösenord i repot:
+
+   ```
+   dotnet user-secrets set "ConnectionStrings:AuctionDatabase" "Server=localhost;Port=3306;Database=simple_auctions;User ID=auctionuser;Password=<eget-lösenord>"
+   ```
+
+   Alternativt via miljövariabeln `ConnectionStrings__AuctionDatabase`.
+
+5. Starta API:et:
+
+   ```
+   dotnet run
+   ```
+
+   API:et lyssnar på **http://localhost:5000** (hälsokoll: `GET /`).
+
+   För att **återställa databasen helt** körs `Database/reset.sql` (raderar
+   all data – endast för testning) och sedan `script.sql` (+ `seed.sql`)
+   på nytt.
+
+## Testdata (seed)
+
+`Database/seed.sql` skapar känd, reproducerbar testdata för manuell och
+automatiserad testning. Skriptet är idempotent – datan ersätts vid
+omkörning.
+
+**Användare (alla med lösenordet `TestSecret1!`):**
+
+- `admin@example.test` (id 1) – admin (`is_admin = 1`)
+- `seller.anna@example.test` (id 2), `seller.bjorn@example.test` (id 3) – säljare
+- `buyer.carl@example.test` (id 4), `buyer.diana@example.test` (id 5), `buyer.erik@example.test` (id 6) – budgivare
+
+**Fordon:** 8 (ett per auktion). **Auktioner:** 8, som täcker hela
+statusmatrizen:
+
+| id | Status | Egenskaper |
+|---|---|---|
+| 1 | `active` | 3 bud, högsta 12500.50 (första budet exakt startpriset) |
+| 2 | `active` | Inga bud (`currentPrice` är null) |
+| 3 | `active` | Exakt ett bud |
+| 4 | `upcoming` | Ej påbörjad (bud avslås med 400) |
+| 5 | `ended` | Med bud, vinnare = användare 4 |
+| 6 | `ended` | Utan bud, ingen vinnare |
+| 7 | `cancelled` | Adminavbruten (ett bud före avbrottet) |
+| 8 | `ended` | Likabud på 75000.00 (bara via direkt DB-skrivning) – vinnare = tidigare bud (användare 5) |
+
+**Bud:** 11, alla konsekventa med budreglerna. Nya entiteter som skapas via
+API:et får `id >= 7` (användare), `id >= 9` (fordon/auktioner) och
+`id >= 12` (bud).
+
 ## Struktur
 
-| Del | Ansvar |
+| Fil | Innehåll |
 |---|---|
-| `Program.cs` | Konfiguration, DI, session och registrering av endpoints |
-| `Models/` | Datamodeller (`User`, `Auction`, `Bid`) – endast records |
-| `DTOs/` | Data‑transfer‑objekt för API‑anrop (exempelvis `CreateAuctionDto`, `LoginDto`, `UserResponseDto`) |
-| `Endpoints/` | Minimal‑API‑endpoints, sessionhantering och validering |
-| `Repositories/` | Parameteriserad SQL mot MySQL samt mappning till modeller |
-| `Rules/` | Affärslogik: `AuctionRules.cs` (namn‑/tidsregler, kan-cancel) och `BidRules.cs` (bud‑validering, högsta‑bid‑rule) |
-| `Database/script.sql` | Skapar databasen, tabellerna, seed-data för fordon & kategorier samt användarkonton |
-| `Database/seed.sql` | Testdata (inkl. auktioner, bud och fordon) – idempotent |
-| `Database/reset.sql` | Fullständig återställning av databasen för testning |
-| `Database/reset.sql` | Full återställning, raderar databasen (endast testning) |
+| `Program.cs` | Konfiguration, DI, session (cookie `SimpleAuctions.Session`, HttpOnly, SameSite=Strict, 30 min) och global felhantering |
+| `ErrorHandling.cs` | Olassbar request-JSON ger **400** (inte 500) |
+| `Endpoints/` | `UserEndpoints` (registrering, egen profil), `AuthEndpoints` (login/logout), `AuctionEndpoints` (lista/sortera/filtera, detalj, skapa, avbryta), `BidEndpoints` (bud, budhistorik) |
+| `Repositories/` | Dataåtkomst med parameteriserad SQL: `UserRepository`, `AuctionRepository`, `BidRepository` |
+| `Rules/` | `AuctionRules` och `BidRules` – alla affärsregler |
+| `Models/`, `DTOs/` | Records för domänen och för request/svar |
+| `Database/` | `script.sql` (databas, tabeller, kategorier, konton), `seed.sql` (testdata), `reset.sql` (full återställning – destruktiv) |
+| `Dockerfile` | Multi-stage-build för driftsättning (port 10000) |
 
-En budläggning går från endpoint till BidRepository, som kontrollerar att auktionen finns, anropar `BidRules.Validate(amount)` och sparar budet. Budreglerna är avsiktligt ofullständiga: studenterna ska undersöka och vidareutveckla dem.
+## Databas
 
-## Databas och regler
+Fem tabeller i databasen `simple_auctions` (InnoDB, utf8mb4):
 
-| Tabell | Kolumner |
-| --- | --- |
-| users | id, email (unik), password_hash |
-| auctions | id, name, end_time, seller_id |
-## Databas och regler
+| Tabell | Kolumner | Noteringar |
+|---|---|---|
+| `users` | `id`, `email` (UNIQUE), `first_name`, `last_name`, `password_hash`, `is_admin`, `created_at` | `is_admin` sätts via seed/direkt DB-arbete – **aldrig via API:et** |
+| `vehicle_categories` | `id`, `name` (UNIQUE), `min_start_price` | bilar (10 000), yrkesfordon (25 000), sportbilar (50 000), personbil (inget konfigurerat minimipris) |
+| `vehicles` | `id`, `brand`, `model`, `description`, `year`, `vehicle_category_id` (FK) | CHECK `year 1900–2100` |
+| `auctions` | `id`, `name`, `vehicle_id` (UNIQUE FK), `start_time`, `end_time`, `start_price`, `seller_id` (FK), `cancelled_at`, `created_at` | Ett fordon = en auktion; CHECK `end_time > start_time`, `start_price ≥ 0`; index på tider och säljare |
+| `bids` | `id`, `amount`, `time`, `buyer_id` (FK), `auction_id` (FK) | CHECK `amount > 0`; index för budhistorik |
 
-| Tabell | Kolumner |
-|---|---|
-| `users` | id, email (unik), password_hash, first_name, last_name, is_admin, created_at |
-| `vehicle_categories` | id, name (unik), min_start_price |
-| `vehicles` | id, brand, model, description, year, vehicle_category_id |
-| `auctions` | id, name, vehicle_id (UNIQUE), start_time, end_time, start_price, seller_id, cancelled_at, created_at |
-| `bids` | id, amount, time, buyer_id, auction_id |
+**Databaskonton (minsta privilegier):** `auctionadmin` (underhåll: schema +
+data) och `auctionuser` (API:t: endast dataoperationer), skapade för både
+`@localhost` och `@%`.
 
-Regler:
-- **AuctionRules** – namn måste vara 1–200 tecken (trimmet), slutid i framtiden och en auktion kan bara avbrytas om den inte redan är avslutad eller avbruten.
-- **BidRules** – beloppet får högst två decimaler, starttid måste ha passerat, auktionen ska vara aktiv, budgivaren kan inte vara säljare, budet måste vara högre än nuvarande högsta och minst lika med startpriset. Det finns en regel för att avgöra vilken budgivare som vinner vid likabud (tidsstämplar används).
+**Status härleds** (sparas inte i databasen):
 
-**Admin** – endast användare med `is_admin` = 1 kan avbryta auktioner via `DELETE /api/auctions/{id}`.
+- `cancelled_at` satt → `cancelled`
+- `nu < start_time` → `upcoming`
+- `nu ≥ end_time` → `ended`
+- annars → `active`
 
-`GET /api/auctions/{id}` visar även `ended`, `currentPrice`, `winnerId` och `bids`. Pris är `null` före första budet och vinnare är `null` före avslut eller om bud saknas. Dessa värden lagras inte separat.
+## Implementerade regler
 
-Listans status beräknas från auktionens starttid, sluttid och avbokningstid. En avbokad auktion har status `cancelled`, en auktion före start är `upcoming`, en avslutad auktion är `ended` och övriga auktioner är `active`. Status sparas inte i en separat kolumn.
+**Auktioner** (`Rules/AuctionRules.cs`):
+
+- Namn krävs, 1–200 tecken efter trim
+- Starttid krävs och måste ligga före sluttid; sluttid i framtiden
+- Startpris krävs, > 0 och högst 2 decimaler
+- Beskrivning krävs, högst 2000 tecken efter trim
+- Modell krävs, högst 100 tecken efter trim
+- Årgång mellan 1900 och nästa år
+- Kategori krävs: `Bilar`, `Yrkesfordon`, `Sportbil` eller `Personbil`.
+  De är separata val även om fordonsgrupperna överlappar.
+- Fordonets märke krävs, högst 100 tecken efter trim
+- Nuvarande pris = högsta bud (null utan bud); vinnare = högst bud, visas bara när auktionen är `ended`
+- Avbrytning: endast om ej redan avslutad eller avbruten – i transaktion med radlås (`FOR UPDATE`)
+
+**Bud** (`Rules/BidRules.cs`):
+
+- Belopp högst 2 decimaler
+- Endast buda när auktionen pågår (`start ≤ nu < slut`)
+- Säljaren får inte buda på egen auktion (403)
+- Första budet måste vara minst startpriset
+- Lika bud: det tidigaste (lägsta id) vinner
+
+**Admin:** `is_admin`-flaggan (seedad testdata; ignoreras vid
+registrering – ingen self-promotion). Endast admin kan avbryta auktioner.
+
 ## Endpoints
 
-| Metod | URL | Funktion |
+| Metod & URL | Beskrivning | Svar |
 |---|---|---|
-| **POST** | `/api/users` | Registrera ny användare (inkl. hashning av lösenord) |
-| **GET** | `/api/users/{id}` | Visa egen användare (behövs session, ingen lösenordshash i svaret) |
-| **POST** | `/api/auth/login` | Logga in och skapa en session |
-| **GET** | `/api/auth/login` | Kontrollera om du är inloggad |
-| **DELETE** | `/api/auth/login` | Logga ut (rensa session) |
-| **GET** | `/api/auctions` | Lista auktioner med valbara `status` (`active`, `upcoming`, `ended`, `cancelled`) och `sort` (`newest`, `endingSoon`, `priceLow`, `priceHigh`, `mostBids`) |
-| **GET** | `/api/auctions/mine` | Lista auktioner som du (säljare) äger |
-| **GET** | `/api/auctions/my-bids` | Lista auktioner där du har lagt bud |
-| **GET** | `/api/auctions/{id}` | Visa detaljer för en auktion, inklusive högsta bud, vinnare och budhistorik |
-| **POST** | `/api/auctions` | Skapa ny auktion (behövs session; kräver namn, `vehicleId`, start‑ och sluttid samt startpris) |
-| **DELETE** | `/api/auctions/{id}` | Avbryt en auktion – endast admin får detta (returnerar 404 om inte hittad eller 409 om redan avslutad/avbruten) |
-| **GET** | `/api/auctions/{id}/bids` | Lista alla bud för en auktion |
-| **POST** | `/api/auctions/{id}/bids` | Lägg ett nytt bud (behövs session; valideras mot `BidRules`) |
-| POST | /api/auctions/{id}/bids | Lägg bud |
+| `GET /` | Hälsokoll | 200 |
+| `POST /api/users` | Registrera användare | 201 + användare · 400 ogiltig inmatning · 409 e-posten finns redan |
+| `GET /api/users/{id}` | Egen profil | 200 + användare · 401 · 403 (annans) · 404 |
+| `POST /api/auth/login` | Logga in (sätter sessionscookie) | 200 + användare · 400 saknas/för långt · 401 fel uppgifter |
+| `GET /api/auth/login` | Vem är inloggad | 200 + användare · 401 |
+| `DELETE /api/auth/login` | Logga ut | 204 |
+| `GET /api/auctions` | Lista auktioner (standard: bara `active`); `?sort=` och/eller `?status=` | 200 + lista · 400 okänt värde |
+| `GET /api/auctions/mine` | Egna auktioner (alla statusar) | 200 + lista · 401 |
+| `GET /api/auctions/my-bids` | Auktioner jag budat på (även avslutade) | 200 + lista · 401 |
+| `GET /api/auctions/{id}` | Auktionsdetalj + budhistorik | 200 + auktion · 404 |
+| `POST /api/auctions` | Skapa auktion (kräver inloggning) | 201 + auktion · 400 · 401 |
+| `POST /api/auctions/{id}/cancel` | Avbryt auktion (endast admin) | 204 · 401 · 403 · 404 · 409 redan avslutad/avbruten |
+| `GET /api/auctions/{id}/bids` | Budhistorik för en auktion | 200 + bud · 404 |
+| `POST /api/auctions/{id}/bids` | Lägg bud (kräver inloggning) | 201 + bud · 400 · 401 · 403 säljaren · 404 |
 
-Exempel på request bodies:
+**Sorteringsvärden (`?sort=`):** `newest` (standard), `endingSoon`,
+`priceLow`, `priceHigh`, `mostBids`.
+**Statusvärden (`?status=`):** `active` (standard), `upcoming`, `ended`, `cancelled`.
+Okända värden ger 400.
+
+**Försålkroppar:**
+
+Registrering / login:
 
 ```json
-{ "email": "seller@example.test", "password": "DemoPassword123!" }
+{ "email": "seller.anna@example.test", "password": "TestSecret1!" }
 ```
 
-Samma format används för registrering och inloggning.
+Skapa auktion:
 
 ```json
-{ "name": "En gammal synt", "endTime": "2030-01-01T12:00:00Z" }
+{
+  "name": "Volvo V70 2.0 – privat",
+  "startTime": "2026-12-16T08:00:00Z",
+  "endTime": "2026-12-30T08:00:00Z",
+  "startPrice": 10000,
+  "description": "Välbevarad stationvagn, servicehistorik från ny",
+  "brand": "Volvo",
+  "model": "V70",
+  "year": 2018,
+  "category": "Personbil"
+}
 ```
 
-## Avgränsningar & pågående utveckling
+För manuell kontroll av B3, logga in och skicka exemplet till
+`POST /api/auctions`: prova alla fyra kategorierna (201), en okänd
+kategori (400) och utan `category` (400). Använd en testdatabas eftersom
+giltiga anrop skapar auktioner och fordon.
 
-* **Ingen startpris‑validering** – startpriset sätts vid skapande men ingen server‑side‑kontroll mot minsta pris för fordonskategori. Detta är avsett som en utmaning för studenter.
-* **Admin‑funktionalitet** – endast `is_admin`-användare kan avbryta auktioner; API‑endpoints och UI för detta finns ännu inte.
-* **Ingen uppdatering/radering av auktion eller bud** – enbart skapande, läggning och avbokning (admin) är implementerade.
-* **Ingen stöd för bid‑tied‑outs eller reserverade priser** – allt hanteras via de grundläggande reglerna i `BidRules`.
+Lägg bud:
 
-Detta projekt är ett startpunkt för kursuppgifter kring *Test, integration och leverans*. För fullständig funktionalitet rekommenderas att utöka `AuctionRepository`, lägga till `CreateAuctionDto` med fler fält samt skapa en admin‑panel.
+```json
+{ "amount": 11200.50 }
+```
 
-Vidareutveckla startpunkten med testning, dokumentation och små funktionella steg enligt projektuppgiften.
+## Testa själv (Postman)
+
+Importera samlingarna i `postman/` till Postman och välj miljö:
+`local.postman_environment.json` (baseUrl `http://localhost:5000`) eller
+`deployed.postman_environment.json` (baseUrl
+`https://mai26-simple-auctions.onrender.com`) för att testa mot det
+driftsatta API:et.
+
+1. Ladda testdata (`seed.sql`) och starta API:et.
+2. **Logga in** – t.ex. `buyer.carl@example.test` / `TestSecret1!` (eller admin). Sessionshanteringen sköts automatiskt av cookies.
+3. **Lista** – `GET /api/auctions`; prova `?sort=endingSoon` och `?status=ended`.
+4. **Detalj** – `GET /api/auctions/1` (status, nuvarande pris, budhistorik).
+5. **Buda** – `POST /api/auctions/1/bids` med `{ "amount": 13000 }`.
+6. **Avbryt** – logga in som `admin@example.test` och kör `POST /api/auctions/2/cancel`.
+
+Djupare manuell regeltestning finns i de manuella samlingarna:
+`rule-10..15-manual-test` (auktionsregler), `a1-admin-flag`,
+`f1-admin-cancel` och `f2-cancel-open-auctions`.
+För B3 och E1–E4 finns `b3-category-manual-test` och
+`e1-e4-manual-test`. Följ instruktionerna i samlingarna och använd endast
+en isolerad lokal testdatabas: seed-skriptet raderar befintlig testdata.
+
+För B4/D2 finns den automatiserade samlingen
+`postman/b4-d2-postman_collection.json`. Importera samlingen och
+`postman/ci.postman_environment.json` i Postman, välj miljön och kontrollera
+att `baseUrl` pekar på det lokala API:t (`http://127.0.0.1:5000`). Kör
+samlingen sekventiellt med 2 sekunders fördröjning mellan anropen. API:t ska
+vara anslutet till en isolerad testdatabas. Samlingen skapar unika
+testanvändare och auktioner via API:t och tar inte bort dem efter körningen.
+D2-testet för avbruten auktion loggar in med den seedade
+`admin@example.test`-administratören, men avbryter endast en auktion som
+samlingen själv har skapat. Kör inte samlingen mot skolans eller annan delad
+databas.
+
+Samlingen kan även köras lokalt med Newman:
+
+```
+newman run postman/b4-d2-postman_collection.json --environment postman/ci.postman_environment.json --reporters cli --delay-request 2000
+```
+
+## Automatiserade tester
+
+```
+dotnet test
+```
+
+- **Enhetstester** (`Tests/Unit/` + rot) – regler, DTO:er och adminflagga;
+  kräver **ingen databas**.
+- **Integrationstester** (`Tests/Integration/`) – mot **live MySQL** och kräver
+  miljövariabeln `E1_TEST_CONNECTION_STRING`:
+  - lokal test-DB: `mysql://auctionadmin:<password>@127.0.0.1:3307/simple_auctions`
+  - godkänd fjärrtest-DB: kräver dessutom `E1_ALLOW_REMOTE_TEST_DATABASE=true`
+  - utan connection string kastar integrationstesterna (de passerar inte tyst).
+- **API-tester (Newman/Postman)** – körs automatiskt i CI; lokalt via
+  samlingarna i `postman/`.
+- **Regeltäckning:**
+  - **B4:** `AuctionApiTests` och `postman/b4-d2-postman_collection.json`
+    verifierar saknad starttid, start efter eller lika med sluttid (HTTP 400)
+    och start före sluttid (HTTP 201).
+  - **C1:** `AuctionRulesTests` och `AuctionListIntegrationTests` täcker
+    statusarna upcoming, active, ended och cancelled samt statusfiltrering.
+  - **D2:** `BidActiveWindowRuleTests` använder kontrollerad tid för att testa
+    bud före start, exakt vid start, en sekund före slut, exakt vid/efter slut
+    och på avbruten auktion. `BidActiveWindowIntegrationTests` verifierar
+    HTTP-svar och att endast godkända bud sparas för före start, aktiv, avslutad
+    och avbruten auktion. Postman-samlingen testar samma API-fall utan
+    millisekundskänsliga gränser.
+
+## CI/CD
+
+**`ci.yml`** – körs vid PR mot `dev` och push till `dev`:
+
+1. Bygg (.NET 10)
+2. `dotnet test` – enhets-, integrations- och API-tester mot databasen som
+   anges i GitHub-secretet `MYSQL_CONNECTION_STRING`. Databastestklasserna
+   körs i samma xUnit-collection för att minska samtidiga städningar, och
+   CI-jobb med samma concurrency-grupp körs inte samtidigt.
+3. Startar API:et lokalt och kör huvud-Postman-samlingen samt den separata
+   B4/D2-samlingen med Newman (2 sekunders fördröjning mellan B4/D2-anropen)
+4. Sparar testresultat som TRX-artifakt (bevaras 7 dagar)
+5. CodeQL-statisk analys (separat jobb)
+
+**`dependency-review.yml`** – blockerar PR:er som introducerar beroenden med
+kända sårbarheter (severity ≥ high).
+
+**Driftsättning:** `Dockerfile` (multi-stage, .NET 10, port 10000) byggs och
+driftsätts till Render.
+
+**Driftsatt API:** <https://mai26-simple-auctions.onrender.com/> (kan ta
+några sekunder att svara på den första requesten efter inaktivitet).
+
+## Säkerhet
+
+- Lösenord hashas med PBKDF2 (`IPasswordHasher`); hashen skickas aldrig ut av API:et
+- Session: cookie `SimpleAuctions.Session`, HttpOnly, SameSite=Strict, 30 minuters inaktivitetstid
+- Parameteriserad SQL i alla repositories (ingen SQL-injection)
+- Secrets endast via user-secrets, miljövariabler eller GitHub Secrets – aldrig committade
+- Databaskonton med minsta privilegier (`auctionuser` saknar schema-behörigheter)
+- CodeQL + dependency review i CI
+
+## Kända avvikelser och avgränsningar
+
+- Login svarar 200 med användarobjektet (spec-arket anger 204) –
+  dokumenterad avvikelse.
+- **Ej implementerade regler:** minimistartpris per
+  kategori (B7), minsta budhöjning (D5/D7) och bud i transaktion med radlås
+  (D6).
+- **Avgränsningar (medvetna):** ingen uppdatering/radering av auktioner eller
+  bud (endast skapande + admin-avbrytning), ingen rate limiting på
+  inloggning, sessions i minnet (en instans).
