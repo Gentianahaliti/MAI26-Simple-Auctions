@@ -1,0 +1,795 @@
+{
+  "info": {
+    "_postman_id": "b4d2b4d2-8a46-4e31-b4d2-000000000001",
+    "name": "Simple Auctions - B4 and D2",
+    "description": "Automated B4 auction-time validation and D2 bid-window tests. Creates unique test users and auctions through the API. The cancelled-auction case logs in with the existing seeded admin account but does not change it; the target auction is created by this run. Requires the database's seeded admin. Run with: newman run postman/b4-d2-postman_collection.json --environment postman/ci.postman_environment.json --reporters cli --delay-request 2000. The request delay lets the short-lived auction end without relying on millisecond timing.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Setup: register unique B4/D2 seller",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('sellerEmail', 'b4d2-seller-' + Date.now() + '@example.test');",
+              "pm.collectionVariables.set('testPassword', 'B4D2-TestPassword-123!');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('B4/D2 setup: seller is registered (201)', function () {",
+              "  pm.response.to.have.status(201);",
+              "  pm.expect(pm.response.json().email).to.eql(pm.collectionVariables.get('sellerEmail'));",
+              "  pm.expect(pm.response.json().isAdmin).to.eql(false);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{sellerEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/users"
+      }
+    },
+    {
+      "name": "Setup: log in as B4/D2 seller",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('B4/D2 setup: seller login succeeds (200)', function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().user.email).to.eql(pm.collectionVariables.get('sellerEmail'));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{sellerEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "B4: missing startTime is rejected (400)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('b4MissingEnd', new Date(Date.now() + 3600000).toISOString());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('B4: missing startTime returns HTTP 400', function () {",
+              "  pm.response.to.have.status(400);",
+              "  pm.expect(pm.response.json().message).to.include('Start time is required');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"B4 missing start time\",\n  \"endTime\": \"{{b4MissingEnd}}\",\n  \"startPrice\": 100,\n  \"brand\": \"Volvo\",\n  \"model\": \"V60\",\n  \"description\": \"B4 automated validation vehicle\",\n  \"year\": 2022,\n  \"category\": \"Personbil\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/auctions"
+      }
+    },
+    {
+      "name": "B4: startTime after endTime is rejected (400)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const now = Date.now();",
+              "pm.collectionVariables.set('b4AfterStart', new Date(now + 14400000).toISOString());",
+              "pm.collectionVariables.set('b4AfterEnd', new Date(now + 10800000).toISOString());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('B4: startTime after endTime returns HTTP 400', function () {",
+              "  pm.response.to.have.status(400);",
+              "  pm.expect(pm.response.json().message).to.include('Start time must be before end time');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"B4 start after end\",\n  \"startTime\": \"{{b4AfterStart}}\",\n  \"endTime\": \"{{b4AfterEnd}}\",\n  \"startPrice\": 100,\n  \"brand\": \"Volvo\",\n  \"model\": \"V60\",\n  \"description\": \"B4 automated validation vehicle\",\n  \"year\": 2022,\n  \"category\": \"Personbil\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/auctions"
+      }
+    },
+    {
+      "name": "B4: startTime equal to endTime is rejected (400)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const sameTime = new Date(Date.now() + 7200000).toISOString();",
+              "pm.collectionVariables.set('b4EqualStart', sameTime);",
+              "pm.collectionVariables.set('b4EqualEnd', sameTime);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('B4: equal startTime and endTime returns HTTP 400', function () {",
+              "  pm.response.to.have.status(400);",
+              "  pm.expect(pm.response.json().message).to.include('Start time must be before end time');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"B4 equal start and end\",\n  \"startTime\": \"{{b4EqualStart}}\",\n  \"endTime\": \"{{b4EqualEnd}}\",\n  \"startPrice\": 100,\n  \"brand\": \"Volvo\",\n  \"model\": \"V60\",\n  \"description\": \"B4 automated validation vehicle\",\n  \"year\": 2022,\n  \"category\": \"Personbil\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/auctions"
+      }
+    },
+    {
+      "name": "B4: startTime before endTime creates auction (201)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const now = Date.now();",
+              "pm.collectionVariables.set('b4ValidStart', new Date(now + 60000).toISOString());",
+              "pm.collectionVariables.set('b4ValidEnd', new Date(now + 3600000).toISOString());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('B4: startTime before endTime returns HTTP 201', function () {",
+              "  pm.response.to.have.status(201);",
+              "  const auction = pm.response.json();",
+              "  pm.expect(auction.id).to.be.a('number');",
+              "  pm.expect(auction.name).to.eql('B4 valid time range');",
+              "  pm.expect(auction.category).to.eql('Personbil');",
+              "  pm.expect(new Date(auction.startTime).getTime()).to.be.below(new Date(auction.endTime).getTime());",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"B4 valid time range\",\n  \"startTime\": \"{{b4ValidStart}}\",\n  \"endTime\": \"{{b4ValidEnd}}\",\n  \"startPrice\": 100,\n  \"brand\": \"Volvo\",\n  \"model\": \"V60\",\n  \"description\": \"B4 automated validation vehicle\",\n  \"year\": 2022,\n  \"category\": \"Personbil\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/auctions"
+      }
+    },
+    {
+      "name": "D2 setup: create upcoming auction",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const now = Date.now();",
+              "pm.collectionVariables.set('d2UpcomingStart', new Date(now + 3600000).toISOString());",
+              "pm.collectionVariables.set('d2UpcomingEnd', new Date(now + 7200000).toISOString());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('D2 setup: upcoming auction is created (201)', function () {",
+              "  pm.response.to.have.status(201);",
+              "  pm.collectionVariables.set('d2UpcomingAuctionId', pm.response.json().id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"D2 upcoming auction\",\n  \"startTime\": \"{{d2UpcomingStart}}\",\n  \"endTime\": \"{{d2UpcomingEnd}}\",\n  \"startPrice\": 100,\n  \"brand\": \"Volvo\",\n  \"model\": \"V60\",\n  \"description\": \"D2 automated validation vehicle\",\n  \"year\": 2022,\n  \"category\": \"Personbil\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/auctions"
+      }
+    },
+    {
+      "name": "D2 setup: create active auction",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const now = Date.now();",
+              "pm.collectionVariables.set('d2ActiveStart', new Date(now - 60000).toISOString());",
+              "pm.collectionVariables.set('d2ActiveEnd', new Date(now + 3600000).toISOString());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('D2 setup: active auction is created (201)', function () {",
+              "  pm.response.to.have.status(201);",
+              "  pm.collectionVariables.set('d2ActiveAuctionId', pm.response.json().id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"D2 active auction\",\n  \"startTime\": \"{{d2ActiveStart}}\",\n  \"endTime\": \"{{d2ActiveEnd}}\",\n  \"startPrice\": 100,\n  \"brand\": \"Volvo\",\n  \"model\": \"V60\",\n  \"description\": \"D2 automated validation vehicle\",\n  \"year\": 2022,\n  \"category\": \"Personbil\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/auctions"
+      }
+    },
+    {
+      "name": "D2 setup: create auction to cancel",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const now = Date.now();",
+              "pm.collectionVariables.set('d2CancelledStart', new Date(now - 60000).toISOString());",
+              "pm.collectionVariables.set('d2CancelledEnd', new Date(now + 3600000).toISOString());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('D2 setup: auction to cancel is created (201)', function () {",
+              "  pm.response.to.have.status(201);",
+              "  pm.collectionVariables.set('d2CancelledAuctionId', pm.response.json().id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"D2 cancelled auction\",\n  \"startTime\": \"{{d2CancelledStart}}\",\n  \"endTime\": \"{{d2CancelledEnd}}\",\n  \"startPrice\": 100,\n  \"brand\": \"Volvo\",\n  \"model\": \"V60\",\n  \"description\": \"D2 automated validation vehicle\",\n  \"year\": 2022,\n  \"category\": \"Personbil\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/auctions"
+      }
+    },
+    {
+      "name": "D2 setup: create short-lived auction for after-end case",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const now = Date.now();",
+              "pm.collectionVariables.set('d2EndedStart', new Date(now - 60000).toISOString());",
+              "pm.collectionVariables.set('d2EndedEnd', new Date(now + 10000).toISOString());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('D2 setup: short-lived auction is created (201)', function () {",
+              "  pm.response.to.have.status(201);",
+              "  pm.collectionVariables.set('d2EndedAuctionId', pm.response.json().id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"D2 short-lived auction\",\n  \"startTime\": \"{{d2EndedStart}}\",\n  \"endTime\": \"{{d2EndedEnd}}\",\n  \"startPrice\": 100,\n  \"brand\": \"Volvo\",\n  \"model\": \"V60\",\n  \"description\": \"D2 automated validation vehicle\",\n  \"year\": 2022,\n  \"category\": \"Personbil\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/auctions"
+      }
+    },
+    {
+      "name": "Setup: register unique D2 bidder",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('bidderEmail', 'b4d2-bidder-' + Date.now() + '@example.test');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('D2 setup: bidder is registered (201)', function () {",
+              "  pm.response.to.have.status(201);",
+              "  pm.expect(pm.response.json().email).to.eql(pm.collectionVariables.get('bidderEmail'));",
+              "  pm.expect(pm.response.json().isAdmin).to.eql(false);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{bidderEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/users"
+      }
+    },
+    {
+      "name": "Setup: log in as D2 bidder",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('D2 setup: bidder login succeeds (200)', function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().user.email).to.eql(pm.collectionVariables.get('bidderEmail'));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{bidderEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "Setup: log in as existing seeded admin for test auction cancellation",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('D2 setup: existing seeded admin login succeeds (200)', function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().user.isAdmin).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"admin@example.test\",\n  \"password\": \"TestSecret1!\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "D2 setup: cancel only the auction created for this run",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('D2 setup: test auction cancellation succeeds (204)', function () {",
+              "  pm.response.to.have.status(204);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/api/auctions/{{d2CancelledAuctionId}}/cancel"
+      }
+    },
+    {
+      "name": "Setup: log back in as D2 bidder",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('D2 setup: bidder login succeeds (200)', function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().user.email).to.eql(pm.collectionVariables.get('bidderEmail'));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{bidderEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "D2: bid before startTime is rejected (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('D2: bid before startTime returns HTTP 400', function () {",
+              "  pm.response.to.have.status(400);",
+              "  pm.expect(pm.response.json().message).to.include('before the auction has started');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": 100\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/auctions/{{d2UpcomingAuctionId}}/bids"
+      }
+    },
+    {
+      "name": "D2: bid during active period is accepted (201)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('D2: bid during active period returns HTTP 201', function () {",
+              "  pm.response.to.have.status(201);",
+              "  const bid = pm.response.json();",
+              "  pm.expect(bid.amount).to.eql(100);",
+              "  pm.expect(bid.auctionId).to.eql(Number(pm.collectionVariables.get('d2ActiveAuctionId')));",
+              "  pm.expect(bid.buyerId).to.be.a('number');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": 100\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/auctions/{{d2ActiveAuctionId}}/bids"
+      }
+    },
+    {
+      "name": "D2: bid on cancelled auction is rejected (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('D2: bid on cancelled auction returns HTTP 400', function () {",
+              "  pm.response.to.have.status(400);",
+              "  pm.expect(pm.response.json().message).to.include('cancelled');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": 100\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/auctions/{{d2CancelledAuctionId}}/bids"
+      }
+    },
+    {
+      "name": "D2: bid after endTime is rejected (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('D2: bid after endTime returns HTTP 400', function () {",
+              "  pm.response.to.have.status(400);",
+              "  pm.expect(pm.response.json().message).to.include('already ended');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": 100\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/api/auctions/{{d2EndedAuctionId}}/bids"
+      }
+    }
+  ],
+  "event": [],
+  "variable": []
+}
