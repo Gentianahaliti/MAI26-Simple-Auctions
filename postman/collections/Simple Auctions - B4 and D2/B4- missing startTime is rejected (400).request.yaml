@@ -1,0 +1,31 @@
+$kind: http-request
+name: "B4: missing startTime is rejected (400)"
+url: "{{baseUrl}}/api/auctions"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "B4 missing start time",
+      "endTime": "{{b4MissingEnd}}",
+      "startPrice": 100,
+      "brand": "Volvo",
+      "model": "V60",
+      "description": "B4 automated validation vehicle",
+      "year": 2022,
+      "category": "Personbil"
+    }
+scripts:
+  - type: beforeRequest
+    code: pm.collectionVariables.set('b4MissingEnd', new Date(Date.now() + 3600000).toISOString());
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('B4: missing startTime returns HTTP 400', function () {
+        pm.response.to.have.status(400);
+        pm.expect(pm.response.json().message).to.include('Start time is required');
+      });
+    language: text/javascript
+order: 3000

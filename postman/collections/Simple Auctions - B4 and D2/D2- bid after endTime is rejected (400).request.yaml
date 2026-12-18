@@ -1,0 +1,21 @@
+$kind: http-request
+name: "D2: bid after endTime is rejected (400)"
+url: "{{baseUrl}}/api/auctions/{{d2EndedAuctionId}}/bids"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "amount": 100
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('D2: bid after endTime returns HTTP 400', function () {
+        pm.response.to.have.status(400);
+        pm.expect(pm.response.json().message).to.include('already ended');
+      });
+    language: text/javascript
+order: 19000

@@ -1,0 +1,39 @@
+$kind: http-request
+name: "B4: startTime before endTime creates auction (201)"
+url: "{{baseUrl}}/api/auctions"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "B4 valid time range",
+      "startTime": "{{b4ValidStart}}",
+      "endTime": "{{b4ValidEnd}}",
+      "startPrice": 100,
+      "brand": "Volvo",
+      "model": "V60",
+      "description": "B4 automated validation vehicle",
+      "year": 2022,
+      "category": "Personbil"
+    }
+scripts:
+  - type: beforeRequest
+    code: |-
+      const now = Date.now();
+      pm.collectionVariables.set('b4ValidStart', new Date(now + 60000).toISOString());
+      pm.collectionVariables.set('b4ValidEnd', new Date(now + 3600000).toISOString());
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('B4: startTime before endTime returns HTTP 201', function () {
+        pm.response.to.have.status(201);
+        const auction = pm.response.json();
+        pm.expect(auction.id).to.be.a('number');
+        pm.expect(auction.name).to.eql('B4 valid time range');
+        pm.expect(auction.category).to.eql('Personbil');
+        pm.expect(new Date(auction.startTime).getTime()).to.be.below(new Date(auction.endTime).getTime());
+      });
+    language: text/javascript
+order: 6000
