@@ -4,6 +4,12 @@ namespace simple_auctions_main.Tests.Integration;
 
 internal static class TestDatabaseConnection
 {
+    // The approved remote test database can be overridden without a code change
+    // via the environment variable E1_APPROVED_REMOTE_TEST_DATABASE
+    // (format: host:port/database). The default keeps CI working unchanged.
+    internal const string DefaultApprovedRemoteTestDatabase = "77.42.0.155:3366/user04";
+    internal const string ApprovedRemoteTestDatabaseVariable = "E1_APPROVED_REMOTE_TEST_DATABASE";
+
     internal static string GetConnectionString(string? connectionString, string? allowRemote)
     {
         if (string.IsNullOrWhiteSpace(connectionString))
@@ -20,10 +26,7 @@ internal static class TestDatabaseConnection
             "true",
             StringComparison.OrdinalIgnoreCase);
 
-        bool isApprovedRemoteTestDatabase =
-            settings.Server == "77.42.0.155" &&
-            settings.Port == 3366 &&
-            settings.Database == "user04";
+        bool isApprovedRemoteTestDatabase = IsApprovedRemote(settings, GetApprovedRemoteTestDatabase());
 
         if (!isLocalTestDatabase && !(remoteDatabaseOptedIn && isApprovedRemoteTestDatabase))
         {
@@ -32,6 +35,33 @@ internal static class TestDatabaseConnection
         }
 
         return settings.ConnectionString;
+    }
+
+    // Reads the approved remote test database from E1_APPROVED_REMOTE_TEST_DATABASE
+    // (format: host:port/database), falling back to the default so CI works unchanged.
+    internal static string GetApprovedRemoteTestDatabase()
+    {
+        return Environment.GetEnvironmentVariable(ApprovedRemoteTestDatabaseVariable)
+            is string configured && !string.IsNullOrWhiteSpace(configured)
+                ? configured
+                : DefaultApprovedRemoteTestDatabase;
+    }
+
+    // Pure matching logic, separated from environment variable reading so it can be
+    // unit tested without mutating process-wide state.
+    internal static bool IsApprovedRemote(MySqlConnectionStringBuilder settings, string approved)
+    {
+        string[] parts = approved.Split(':', '/');
+        if (parts.Length != 3 ||
+            !uint.TryParse(parts[1], out uint port))
+        {
+            throw new InvalidOperationException(
+                $"{ApprovedRemoteTestDatabaseVariable} must be in the format host:port/database.");
+        }
+
+        return settings.Server == parts[0] &&
+               settings.Port == port &&
+               settings.Database == parts[2];
     }
 
     private static MySqlConnectionStringBuilder ParseConnectionString(string connectionString)
