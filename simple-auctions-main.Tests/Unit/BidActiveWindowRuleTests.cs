@@ -35,6 +35,16 @@ public class BidActiveWindowRuleTests
         Assert.Null(error);
     }
 
+    [Fact]
+    public void Bid_OneSecondBeforeEndTime_IsValid()
+    {
+        var now = EndTime.AddSeconds(-1);
+
+        string? error = BidRules.ValidateAuctionIsActive(StartTime, EndTime, cancelledAt: null, now);
+
+        Assert.Null(error);
+    }
+
     // ---------- Invalid bids (auction is not active) ----------
 
     [Fact]
