@@ -24,6 +24,8 @@ Enligt CP-arkets *Ansvarig*-kolumn (samma lista som i README:n, sektion
 
 ## Om excelfilens ark (Arbetsuppgifter vs Blad1)
 
+[Planering_prioriterad_arbetsuppgifter-regler-tester.xlsx](https://backendshare-my.sharepoint.com/:x:/g/personal/arne_hagman_student_nbi-handelsakademin_se/cQpieSJc3JxlQItrE3A5wnY0EgUBp3tJaQbv1_cZPSFLzQwR2Q) är gruppens planeringsunderlag. Arket **Regler** visar regelbeteckningar och ansvariga, medan **Arbetsuppgifter** visar uppgifter, prioriteringar och ansvarsfördelning. Länken är tillgänglig för organisationen.
+
 - **`Arbetsuppgifter` (T1–T33)** är gruppens plan – prioriteringar, beroenden
   och leverabler – och refereras av inlämningskraven. **Behålls.**
 - **`Blad1`** är en personlig arbetslogg (avklarade poster) och **ersätter
