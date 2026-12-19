@@ -191,7 +191,7 @@ registrering – ingen self-promotion). Endast admin kan avbryta auktioner.
 | `POST /api/auth/login` | Logga in (sätter sessionscookie) | 200 + användare · 400 saknas/för långt · 401 fel uppgifter |
 | `GET /api/auth/login` | Vem är inloggad | 200 + användare · 401 |
 | `DELETE /api/auth/login` | Logga ut | 204 |
-| `GET /api/auctions` | Lista auktioner (standard: bara `active`); `?sort=` och/eller `?status=` | 200 + lista · 400 okänt värde |
+| `GET /api/auctions` | Lista auktioner (standard: bara `active`); `?sort=`, `?status=` och/eller `?category=` (`Bilar`, `Yrkesfordon`, `Sportbil`, `Personbil`) | 200 + lista · 400 okänt värde |
 | `GET /api/auctions/mine` | Egna auktioner (alla statusar) | 200 + lista · 401 |
 | `GET /api/auctions/my-bids` | Auktioner jag budat på (även avslutade) | 200 + lista · 401 |
 | `GET /api/auctions/{id}` | Auktionsdetalj + budhistorik | 200 + auktion · 404 |

@@ -13,9 +13,9 @@ Enligt CP-arkets *Ansvarig*-kolumn (samma lista som i README:n, sektion
 |---|---|
 | Arne Hagman | 10, 11, 12, 13, 14, 15, A2, B1, B2, B5, B6, D3, D4 |
 | Daniel Norberg | 1, 2, 3, 5, 6, B7, C2, C3, D1, D5, D6, D7 |
-| Gentiana | 4, 7, 8, 9, 16, 17, 18, 19, 20, 21, 22, B3, E1, E2, E3, E4 |
-| Negar | B4, C1, D2 |
-| Lara | A1, F1, F2 |
+| Gentiana Haliti | 4, 7, 8, 9, 16, 17, 18, 19, 20, 21, 22, B3, E1, E2, E3, E4 |
+| Negar Shilanan | B4, C1, D2 |
+| Lara Berg | A1, F1, F2 |
 
 > Regel 9 (logout) är osäker i arket (Ansvarig-cellen tom) – tilldelad Gentiana
 > utifrån grannraderna 7–8; gruppen verifierar.
@@ -23,6 +23,8 @@ Enligt CP-arkets *Ansvarig*-kolumn (samma lista som i README:n, sektion
 > `docs/testmanus.md`.
 
 ## Om excelfilens ark (Arbetsuppgifter vs Blad1)
+
+[Planering_prioriterad_arbetsuppgifter-regler-tester.xlsx](https://backendshare-my.sharepoint.com/:x:/g/personal/arne_hagman_student_nbi-handelsakademin_se/cQpieSJc3JxlQItrE3A5wnY0EgUBp3tJaQbv1_cZPSFLzQwR2Q) är gruppens planeringsunderlag. Arket **Regler** visar regelbeteckningar och ansvariga, medan **Arbetsuppgifter** visar uppgifter, prioriteringar och ansvarsfördelning. Länken är tillgänglig för organisationen.
 
 - **`Arbetsuppgifter` (T1–T33)** är gruppens plan – prioriteringar, beroenden
   och leverabler – och refereras av inlämningskraven. **Behålls.**
@@ -58,6 +60,14 @@ Enligt CP-arkets *Ansvarig*-kolumn (samma lista som i README:n, sektion
 | #61 | Rule-API-tester + Postman cloud | Arne Hagman (ArneHagman / nhagman-creator) |
 | (18 dec) | `fix/d1-bid-amount-validation` | D1 + `BidAmountRuleTests` (Daniel) |
 | (18 dec) | `docs/inlamningsdokumentation` | `docs/` – regler, testplan, testmanus, säkerhet, AI/paritet, arbetsfördelning (Daniel) |
+
+### Infrastruktur och gemensamma uppgifter
+
+| Område | Bidrag |
+|---|---|
+| GitHub och hosting | Gentiana satte upp Render-tjänsten och uppdaterade GitHub Rulesets efter gruppens gemensamma samtycke. |
+| CI/CD | Gentiana skapade grundläggande CI för bygg, tester och Newman samt en Dockerfile för driftsättning på Render. |
+| Databas och säkerhet | Gentiana och Daniel kopplade tillsammans projektet till skolans databas och arbetade med anslutningssträngar och GitHub Secrets. |
 
 ## Hur bidragen kan identifieras
 
