@@ -1,0 +1,297 @@
+{
+  "info": {
+    "name": "Rule B6 - API test (year)",
+    "description": "Rule B6: The year is required and must be between 1900 and next year (otherwise 400).\n\nThe highest allowed year is calculated from today's date.\n\nThe API does not show the year in any response, so the saved value is only checked by the xUnit test.\n\nConverted from the xUnit tests in API-test (Regel=B6). The responses are checked by test scripts.\n\nPREREQUISITES\n- The database is running, and script.sql has been run.\n- The API is running at the address in the baseUrl variable.\n\nHOW TO RUN\nnewman run postman/rule-b6-api-test.postman_collection.json --environment postman/local.postman_environment.json\nOr use Run collection in Postman. The requests depend on each other and must be run in order, from the top.\n\nTEST DATA\nEvery run registers new users with unique email addresses, so the result does not depend on earlier runs. The API can not delete anything, so the data stays in the database. Use a test database.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" },
+    { "key": "password", "value": "Api-Test-Password-123!" }
+  ],
+  "item": [
+    {
+      "name": "1. Setup: register seller",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"sellerEmail\", \"postman-seller-\" + pm.variables.replaceIn(\"{{$guid}}\") + \"@example.test\");",
+                "// Auctions are active by default: started an hour ago, ends in two days",
+                "pm.collectionVariables.set(\"startTime\", new Date(Date.now() - 3600000).toISOString());",
+                "pm.collectionVariables.set(\"futureTime\", new Date(Date.now() + 2 * 86400000).toISOString());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Setup: seller is registered (201)\", function () {",
+                "  pm.response.to.have.status(201);",
+                "});",
+                "pm.collectionVariables.set(\"sellerId\", pm.response.json().id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{sellerEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/users"
+      }
+    },
+    {
+      "name": "2. Setup: log in as seller",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Setup: seller is logged in (200)\", function () {",
+                "  pm.response.to.have.status(200);",
+                "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{sellerEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "3. year missing",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"B6: year missing gives 400\", function () {",
+                "  pm.response.to.have.status(400);",
+                "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"B6 year missing\",\n  \"startTime\": \"{{startTime}}\",\n  \"endTime\": \"{{futureTime}}\",\n  \"startPrice\": 100000,\n  \"description\": \"Test vehicle\",\n  \"brand\": \"Volvo\",\n  \"model\": \"V70\",\n  \"category\": \"Personbil\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions"
+      }
+    },
+    {
+      "name": "4. year 1899",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"B6: year 1899 gives 400\", function () {",
+                "  pm.response.to.have.status(400);",
+                "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"B6 year 1899\",\n  \"startTime\": \"{{startTime}}\",\n  \"endTime\": \"{{futureTime}}\",\n  \"startPrice\": 100000,\n  \"description\": \"Test vehicle\",\n  \"brand\": \"Volvo\",\n  \"model\": \"V70\",\n  \"year\": 1899,\n  \"category\": \"Personbil\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions"
+      }
+    },
+    {
+      "name": "5. year 1900",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"B6: year 1900 gives 201\", function () {",
+                "  pm.response.to.have.status(201);",
+                "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"B6 year 1900\",\n  \"startTime\": \"{{startTime}}\",\n  \"endTime\": \"{{futureTime}}\",\n  \"startPrice\": 100000,\n  \"description\": \"Test vehicle\",\n  \"brand\": \"Volvo\",\n  \"model\": \"V70\",\n  \"year\": 1900,\n  \"category\": \"Personbil\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions"
+      }
+    },
+    {
+      "name": "6. next year",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"maxYear\", new Date().getUTCFullYear() + 1);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"B6: next year gives 201\", function () {",
+                "  pm.response.to.have.status(201);",
+                "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"B6 next year\",\n  \"startTime\": \"{{startTime}}\",\n  \"endTime\": \"{{futureTime}}\",\n  \"startPrice\": 100000,\n  \"description\": \"Test vehicle\",\n  \"brand\": \"Volvo\",\n  \"model\": \"V70\",\n  \"year\": {{maxYear}},\n  \"category\": \"Personbil\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions"
+      }
+    },
+    {
+      "name": "7. the year after next year",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"yearAfterMax\", new Date().getUTCFullYear() + 2);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"B6: the year after next year gives 400\", function () {",
+                "  pm.response.to.have.status(400);",
+                "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"B6 the year after next year\",\n  \"startTime\": \"{{startTime}}\",\n  \"endTime\": \"{{futureTime}}\",\n  \"startPrice\": 100000,\n  \"description\": \"Test vehicle\",\n  \"brand\": \"Volvo\",\n  \"model\": \"V70\",\n  \"year\": {{yearAfterMax}},\n  \"category\": \"Personbil\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions"
+      }
+    },
+    {
+      "name": "8. year as text",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"B6: year as text gives 400\", function () {",
+                "  pm.response.to.have.status(400);",
+                "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"B6 year as text\",\n  \"startTime\": \"{{startTime}}\",\n  \"endTime\": \"{{futureTime}}\",\n  \"startPrice\": 100000,\n  \"description\": \"Test vehicle\",\n  \"brand\": \"Volvo\",\n  \"model\": \"V70\",\n  \"year\": \"tjugohundratjugo\",\n  \"category\": \"Personbil\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions"
+      }
+    },
+    {
+      "name": "9. Check: saved auctions",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// The seller is new, so the list contains only what this run has saved",
+                "pm.test(\"B6: only the valid auctions are saved\", function () {",
+                "  pm.response.to.have.status(200);",
+                "  const auctions = pm.response.json();",
+                "  pm.expect(auctions.map(auction => auction.name)).to.have.members([\"B6 year 1900\",\"B6 next year\"]);",
+                "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/auctions/mine"
+      }
+    },
+    {
+      "name": "10. Cleanup: log out",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Cleanup: logged out (204)\", function () {",
+                "  pm.response.to.have.status(204);",
+                "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    }
+  ]
+}

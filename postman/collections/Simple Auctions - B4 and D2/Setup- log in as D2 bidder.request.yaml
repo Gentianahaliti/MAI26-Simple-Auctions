@@ -1,0 +1,22 @@
+$kind: http-request
+name: "Setup: log in as D2 bidder"
+url: "{{baseUrl}}/api/auth/login"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{bidderEmail}}",
+      "password": "{{testPassword}}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('D2 setup: bidder login succeeds (200)', function () {
+        pm.response.to.have.status(200);
+        pm.expect(pm.response.json().user.email).to.eql(pm.collectionVariables.get('bidderEmail'));
+      });
+    language: text/javascript
+order: 12000

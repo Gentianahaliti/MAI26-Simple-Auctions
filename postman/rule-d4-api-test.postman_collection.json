@@ -1,0 +1,363 @@
+{
+  "info": {
+    "name": "Rule D4 - API test (first bid at least the start price)",
+    "description": "Rule D4: The first bid must be at least the start price (otherwise 400).\n\nThe rule is only about the first bid, so two auctions are used.\n\nConverted from the xUnit tests in API-test (Regel=D4). The responses are checked by test scripts.\n\nPREREQUISITES\n- The database is running, and script.sql has been run.\n- The API is running at the address in the baseUrl variable.\n\nHOW TO RUN\nnewman run postman/rule-d4-api-test.postman_collection.json --environment postman/local.postman_environment.json\nOr use Run collection in Postman. The requests depend on each other and must be run in order, from the top.\n\nTEST DATA\nEvery run registers new users with unique email addresses, so the result does not depend on earlier runs. The API can not delete anything, so the data stays in the database. Use a test database.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" },
+    { "key": "password", "value": "Api-Test-Password-123!" }
+  ],
+  "item": [
+    {
+      "name": "1. Setup: register seller",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"sellerEmail\", \"postman-seller-\" + pm.variables.replaceIn(\"{{$guid}}\") + \"@example.test\");",
+                "// Auctions are active by default: started an hour ago, ends in two days",
+                "pm.collectionVariables.set(\"startTime\", new Date(Date.now() - 3600000).toISOString());",
+                "pm.collectionVariables.set(\"futureTime\", new Date(Date.now() + 2 * 86400000).toISOString());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Setup: seller is registered (201)\", function () {",
+                "  pm.response.to.have.status(201);",
+                "});",
+                "pm.collectionVariables.set(\"sellerId\", pm.response.json().id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{sellerEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/users"
+      }
+    },
+    {
+      "name": "2. Setup: register buyer",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"buyerEmail\", \"postman-buyer-\" + pm.variables.replaceIn(\"{{$guid}}\") + \"@example.test\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Setup: buyer is registered (201)\", function () {",
+                "  pm.response.to.have.status(201);",
+                "});",
+                "pm.collectionVariables.set(\"buyerId\", pm.response.json().id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{buyerEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/users"
+      }
+    },
+    {
+      "name": "3. Setup: log in as seller",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Setup: seller is logged in (200)\", function () {",
+                "  pm.response.to.have.status(200);",
+                "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{sellerEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "4. Setup: create auction A with start price 10000",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Setup: auction A with start price 10000 is created (201)\", function () {",
+                "  pm.response.to.have.status(201);",
+                "});",
+                "pm.collectionVariables.set(\"auctionIdA\", pm.response.json().id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Postman API test\",\n  \"startTime\": \"{{startTime}}\",\n  \"endTime\": \"{{futureTime}}\",\n  \"startPrice\": 10000,\n  \"description\": \"Test vehicle\",\n  \"brand\": \"Volvo\",\n  \"model\": \"V70\",\n  \"year\": 2020,\n  \"category\": \"Personbil\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions"
+      }
+    },
+    {
+      "name": "5. Setup: create auction B with start price 10000",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Setup: auction B with start price 10000 is created (201)\", function () {",
+                "  pm.response.to.have.status(201);",
+                "});",
+                "pm.collectionVariables.set(\"auctionIdB\", pm.response.json().id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Postman API test\",\n  \"startTime\": \"{{startTime}}\",\n  \"endTime\": \"{{futureTime}}\",\n  \"startPrice\": 10000,\n  \"description\": \"Test vehicle\",\n  \"brand\": \"Volvo\",\n  \"model\": \"V70\",\n  \"year\": 2020,\n  \"category\": \"Personbil\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions"
+      }
+    },
+    {
+      "name": "6. Setup: log in as buyer",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Setup: buyer is logged in (200)\", function () {",
+                "  pm.response.to.have.status(200);",
+                "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{buyerEmail}}\",\n  \"password\": \"{{password}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "7. 0.01 below the start price",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"D4: 9999.99 gives 400\", function () {",
+                "  pm.response.to.have.status(400);",
+                "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": 9999.99\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions/{{auctionIdA}}/bids"
+      }
+    },
+    {
+      "name": "8. Check: saved bids",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"D4: the bid that is too low is not saved\", function () {",
+                "  pm.response.to.have.status(200);",
+                "  pm.expect(pm.response.json().map(bid => bid.amount)).to.eql([]);",
+                "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/auctions/{{auctionIdA}}/bids"
+      }
+    },
+    {
+      "name": "9. Exactly the start price",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"D4: 10000 gives 201\", function () {",
+                "  pm.response.to.have.status(201);",
+                "  pm.expect(pm.response.json().amount).to.eql(10000);",
+                "  pm.expect(pm.response.json().buyerId).to.eql(pm.collectionVariables.get(\"buyerId\"));",
+                "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": 10000\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions/{{auctionIdA}}/bids"
+      }
+    },
+    {
+      "name": "10. 0.01 above the start price",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"D4: 10000.01 gives 201\", function () {",
+                "  pm.response.to.have.status(201);",
+                "  pm.expect(pm.response.json().amount).to.eql(10000.01);",
+                "  pm.expect(pm.response.json().buyerId).to.eql(pm.collectionVariables.get(\"buyerId\"));",
+                "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": 10000.01\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/auctions/{{auctionIdB}}/bids"
+      }
+    },
+    {
+      "name": "11. Check: saved bids",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"D4: the bid on auction A is saved\", function () {",
+                "  pm.response.to.have.status(200);",
+                "  pm.expect(pm.response.json().map(bid => bid.amount)).to.eql([10000]);",
+                "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/auctions/{{auctionIdA}}/bids"
+      }
+    },
+    {
+      "name": "12. Check: saved bids",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"D4: the bid on auction B is saved\", function () {",
+                "  pm.response.to.have.status(200);",
+                "  pm.expect(pm.response.json().map(bid => bid.amount)).to.eql([10000.01]);",
+                "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/auctions/{{auctionIdB}}/bids"
+      }
+    },
+    {
+      "name": "13. Cleanup: log out",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Cleanup: logged out (204)\", function () {",
+                "  pm.response.to.have.status(204);",
+                "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    }
+  ]
+}

@@ -1,0 +1,155 @@
+{
+  "info": {
+    "_postman_id": "b1b2c3d4-0002-4a1f-9a11-000000000b02",
+    "name": "Login - B1/B2 (kräva e-post + lösenord, 401)",
+    "description": "Manuella Postman-tester för inloggningsreglerna (spec-baserat).\n\nKRAVER körande databas (Database/script.sql + Database/seed.sql) och API:t igång. Ingår INTE i CI (CI saknar databas).\n\nKör lokalt:\n  newman run postman/login.postman_collection.json --environment postman/local.postman_environment.json\nEller importera i Postman och sätt baseUrl (t.ex. http://localhost:5000).\n\nMETOD (spec-baserat): [OK] = spekat och kod överens. [GAP] = regeln saknas i koden; testet förväntas FEJLA.\n\nB1 kräva e-post + lösenord: tom e-post/blankt lösenord -> 400. Längdgräns testas vid 128/129 (kodens max är 128 tecken).\nB2 401: fel lösenord -> 401, okänd e-post -> 401. 401-svaret ska vara generiskt (ingen detaljerad meddelande som avslöjar om e-posten finns eller vilken del som felade).\n\nAnvänder seedad e-post (buyer.carl) för 401-testerna.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" },
+    { "key": "seedEmail", "value": "buyer.carl@example.test" }
+  ],
+  "item": [
+    {
+      "name": "B1: tom e-post → 400 [OK]",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"\",\n  \"password\": \"ValidPass123!\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/auth/login"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.test('B1: tom e-post förkastas (400)', function () {",
+            "  pm.response.to.have.status(400);",
+            "});"
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "B1: tomt lösenord → 400 [OK]",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{seedEmail}}\",\n  \"password\": \"\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/auth/login"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.test('B1: tomt lösenord förkastas (400)', function () {",
+            "  pm.response.to.have.status(400);",
+            "});"
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "B1: 128-teckens lösenord (inom gränsen) → 401 [OK]",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.collectionVariables.set('pass128', 'a'.repeat(128));"
+          ] }
+        },
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "// 128 tecken är inom kodens max -> inte 400, utan 401 (felaktigt lösenord).",
+            "pm.test('B1: 128-teckens lösenord ger 401 (ej 400)', function () {",
+            "  pm.response.to.have.status(401);",
+            "});"
+          ] }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{seedEmail}}\",\n  \"password\": \"{{pass128}}\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "B1: 129-teckens lösenord (för långt) → 400 [OK]",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.collectionVariables.set('pass129', 'a'.repeat(129));"
+          ] }
+        },
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.test('B1: 129-teckens lösenord förkastas (400)', function () {",
+            "  pm.response.to.have.status(400);",
+            "});"
+          ] }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{seedEmail}}\",\n  \"password\": \"{{pass129}}\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "B2: fel lösenord → 401 + generiskt svar [OK]",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"{{seedEmail}}\",\n  \"password\": \"FelLosenord123!\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/auth/login"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.test('B2: fel lösenord ger 401', function () {",
+            "  pm.response.to.have.status(401);",
+            "});",
+            "pm.test('401-svaret är generiskt (ingen detaljerad meddelande)', function () {",
+            "  const text = pm.response.text().toLowerCase();",
+            "  pm.expect(text).to.not.include('not found');",
+            "  pm.expect(text).to.not.include('does not exist');",
+            "  pm.expect(text).to.not.include('wrong password');",
+            "  pm.expect(text).to.not.include('invalid');",
+            "});"
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "B2: okänd e-post → 401 + generiskt svar [OK]",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"nobody.999@example.test\",\n  \"password\": \"ValidPass123!\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/auth/login"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.test('B2: okänd e-post ger 401', function () {",
+            "  pm.response.to.have.status(401);",
+            "});",
+            "pm.test('401-svaret är generiskt (ingen detaljerad meddelande)', function () {",
+            "  const text = pm.response.text().toLowerCase();",
+            "  pm.expect(text).to.not.include('not found');",
+            "  pm.expect(text).to.not.include('does not exist');",
+            "  pm.expect(text).to.not.include('wrong password');",
+            "  pm.expect(text).to.not.include('invalid');",
+            "});"
+          ] }
+        }
+      ]
+    }
+  ]
+}

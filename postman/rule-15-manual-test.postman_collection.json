@@ -1,0 +1,84 @@
+{
+  "info": {
+    "name": "Rule 15 - Manual test (everyone can see auctions)",
+    "description": "Rule 15: Everyone, including logged out users, can list auctions and see an auction with its bid history.\n\nThe times in seed.sql are counted from when the script was run. Auctions 5 and 6 are always ended, but auction 1 is only ongoing for 2 hours.\n\nAPPLIES TO THE STARTING VERSION of the code (simple-auctions_startpoint), against the current database with test data from seed.sql.\n\nPREREQUISITES\n- The database is running, and script.sql and seed.sql have been run.\n- The API is running at the address in the baseUrl variable.\n\nHOW TO DO IT\n1. Send the requests one at a time with Send, from top to bottom.\n2. Read the description of each request. It states the expected result.\n3. Compare with the response and note the actual result and pass/fail.\n\nThe test is manual. That is why there are no test scripts: you judge the responses yourself.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" }
+  ],
+  "item": [
+    {
+      "name": "1. Setup: log out",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/login",
+        "description": "Logs out. Also works if you are already logged out.\n\nExpected: 204 No Content."
+      }
+    },
+    {
+      "name": "2. Setup: check that you are logged out",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/login",
+        "description": "The test is about logged out users, so it is important that you really are logged out.\n\nExpected: 401 Unauthorized."
+      }
+    },
+    {
+      "name": "3. Test 15.1: list auctions",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/auctions",
+        "description": "The starting version lists all auctions, both ongoing and ended, sorted by id.\n\nExpected: 200 OK, and auctions 1–8 from seed.sql are in the list.\n\nNote: the starting version does not know about start times or cancelled auctions. Auction 4 (has not started) and 7 (cancelled) are therefore shown as ordinary auctions."
+      }
+    },
+    {
+      "name": "4. Test 15.2: bid history separately",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/auctions/5/bids",
+        "description": "Fetches only the bids for auction 5.\n\nExpected: 200 OK and 3 bids (14000, 13900 and 10500), with the highest bid first."
+      }
+    },
+    {
+      "name": "5. Test 15.3: ended auction with bids",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/auctions/5",
+        "description": "Expected: 200 OK with\n- ended: true\n- currentPrice: 14000.00\n- winnerId: 4\n- bids: 3 bids (14000, 13900 and 10500)\n\nAlso check: is the bid history easy to understand? Is anything shown that should not be public?"
+      }
+    },
+    {
+      "name": "6. Test 15.4: ended auction without bids",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/auctions/6",
+        "description": "Expected: 200 OK with\n- ended: true\n- currentPrice: null\n- winnerId: null\n- bids: empty list"
+      }
+    },
+    {
+      "name": "7. Test 15.5: auction 1 with bids",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/auctions/1",
+        "description": "Expected: 200 OK with currentPrice 12500.50 and 3 bids.\n\nWithin 2 hours after seed.sql, the auction is ongoing: ended is false and winnerId is null.\nAfter that it has ended: ended is true and winnerId is 4."
+      }
+    },
+    {
+      "name": "8. Test 15.6: unknown id",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/auctions/9999",
+        "description": "The auction does not exist.\n\nExpected: 404 Not Found."
+      }
+    }
+  ]
+}

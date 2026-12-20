@@ -1,0 +1,24 @@
+$kind: http-request
+name: "D2: bid during active period is accepted (201)"
+url: "{{baseUrl}}/api/auctions/{{d2ActiveAuctionId}}/bids"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "amount": 100
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('D2: bid during active period returns HTTP 201', function () {
+        pm.response.to.have.status(201);
+        const bid = pm.response.json();
+        pm.expect(bid.amount).to.eql(100);
+        pm.expect(bid.auctionId).to.eql(Number(pm.collectionVariables.get('d2ActiveAuctionId')));
+        pm.expect(bid.buyerId).to.be.a('number');
+      });
+    language: text/javascript
+order: 17000

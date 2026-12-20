@@ -1,0 +1,225 @@
+{
+  "info": {
+    "_postman_id": "b1b2c3d4-0003-4a1f-9a11-000000000b03",
+    "name": "B7 - Skapa auktion: startpris per kategori",
+    "description": "Manuella Postman-tester för B7: startpriset får inte vara lägre än minimumpriset för kategorin (Yrkesfordon 20000, Sportbil 50000, Personbil 10000).\n\nKRAVER körande databas (Database/script.sql + Database/seed.sql) och API:t igång. Ingår INTE i CI (CI saknar databas).\n\nKör lokalt:\n  newman run postman/create-auction-start-price.postman_collection.json --environment postman/local.postman_environment.json\n\nMETOD (spec-baserat): [GAP] = regeln saknas i koden; testet förväntas FEJLA och dokumenterar luckan.\n\nVICTIGT - två kända luckor (alla 6 testen förväntas FEJLA med 500):\n1. B7 (min startpris per kategori) är EJ implementerad. Skapa-auktion-DTO:t (name, startTime, endTime, startPrice, description, model, year) har ingen kategori/fordon, så API:t kan inte validera startpriset mot ett kategoriminimum. Endast B2 (startPrice > 0, max 2 decimaler) gäller. Kategorien i testnamnen är alltså bara en etikett; det enda som varierar är startPrice.\n2. P0: AuctionRepository.Create sätter INTE vehicle_id (som är NOT NULL i schemat) -> alla GILTIGA skapa-auktion-anrop faller på INSERT och returnerar 500.\n\nKonsekvens: 'avvisa'-testen (19999.99/49999.99/9999.99) förväntar 400 men får 500; 'accept'-testen (20000/50000/10000) förväntar 201 men får 500. När P0 + B7 är fixade bör accept->201 och avvisa->400.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" },
+    { "key": "seedPassword", "value": "TestSecret1!" }
+  ],
+  "item": [
+    {
+      "name": "0. Logga in som säljare (seller.anna)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"seller.anna@example.test\",\n  \"password\": \"{{seedPassword}}\"\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/auth/login"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.test('loggar in som säljare (200)', function () {",
+            "  pm.response.to.have.status(200);",
+            "});"
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "B7: Yrkesfordon startpris 19999.99 (< min 20000) → 400 [GAP]",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": { "type": "text/javascript", "exec": [
+            "const now = new Date();",
+            "pm.collectionVariables.set('startTime', new Date(now.getTime() + 3600000).toISOString());",
+            "pm.collectionVariables.set('endTime', new Date(now.getTime() + 7200000).toISOString());",
+            "pm.collectionVariables.set('auctionName', 'B7 yrkesfordon ' + Date.now());"
+          ] }
+        },
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "// [GAP] B7 saknas + P0 (vehicle_id) -> förväntas 500, inte 400.",
+            "pm.test('B7: startpris under kategori-minimum förkastas (400) enligt spec', function () {",
+            "  pm.response.to.have.status(400);",
+            "});"
+          ] }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"name\": \"{{auctionName}}\",\n  \"startTime\": \"{{startTime}}\",\n  \"endTime\": \"{{endTime}}\",\n  \"startPrice\": 19999.99,\n  \"description\": \"B7 test - yrkesfordon under minimum\",\n  \"model\": \"Test model\",\n  \"year\": 2020\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/auctions"
+      }
+    },
+    {
+      "name": "B7: Yrkesfordon startpris 20000 (= min) → 201 [GAP]",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": { "type": "text/javascript", "exec": [
+            "const now = new Date();",
+            "pm.collectionVariables.set('startTime', new Date(now.getTime() + 3600000).toISOString());",
+            "pm.collectionVariables.set('endTime', new Date(now.getTime() + 7200000).toISOString());",
+            "pm.collectionVariables.set('auctionName', 'B7 yrkesfordon ' + Date.now());"
+          ] }
+        },
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "// [GAP] P0 (vehicle_id) -> förväntas 500, inte 201.",
+            "pm.test('B7: startpris på kategori-minimum accepteras (201) enligt spec', function () {",
+            "  pm.response.to.have.status(201);",
+            "});"
+          ] }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"name\": \"{{auctionName}}\",\n  \"startTime\": \"{{startTime}}\",\n  \"endTime\": \"{{endTime}}\",\n  \"startPrice\": 20000,\n  \"description\": \"B7 test - yrkesfordon på minimum\",\n  \"model\": \"Test model\",\n  \"year\": 2020\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/auctions"
+      }
+    },
+    {
+      "name": "B7: Sportbil startpris 49999.99 (< min 50000) → 400 [GAP]",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": { "type": "text/javascript", "exec": [
+            "const now = new Date();",
+            "pm.collectionVariables.set('startTime', new Date(now.getTime() + 3600000).toISOString());",
+            "pm.collectionVariables.set('endTime', new Date(now.getTime() + 7200000).toISOString());",
+            "pm.collectionVariables.set('auctionName', 'B7 sportbil ' + Date.now());"
+          ] }
+        },
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "// [GAP] B7 saknas + P0 (vehicle_id) -> förväntas 500, inte 400.",
+            "pm.test('B7: startpris under kategori-minimum förkastas (400) enligt spec', function () {",
+            "  pm.response.to.have.status(400);",
+            "});"
+          ] }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"name\": \"{{auctionName}}\",\n  \"startTime\": \"{{startTime}}\",\n  \"endTime\": \"{{endTime}}\",\n  \"startPrice\": 49999.99,\n  \"description\": \"B7 test - sportbil under minimum\",\n  \"model\": \"Test model\",\n  \"year\": 2020\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/auctions"
+      }
+    },
+    {
+      "name": "B7: Sportbil startpris 50000 (= min) → 201 [GAP]",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": { "type": "text/javascript", "exec": [
+            "const now = new Date();",
+            "pm.collectionVariables.set('startTime', new Date(now.getTime() + 3600000).toISOString());",
+            "pm.collectionVariables.set('endTime', new Date(now.getTime() + 7200000).toISOString());",
+            "pm.collectionVariables.set('auctionName', 'B7 sportbil ' + Date.now());"
+          ] }
+        },
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "// [GAP] P0 (vehicle_id) -> förväntas 500, inte 201.",
+            "pm.test('B7: startpris på kategori-minimum accepteras (201) enligt spec', function () {",
+            "  pm.response.to.have.status(201);",
+            "});"
+          ] }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"name\": \"{{auctionName}}\",\n  \"startTime\": \"{{startTime}}\",\n  \"endTime\": \"{{endTime}}\",\n  \"startPrice\": 50000,\n  \"description\": \"B7 test - sportbil på minimum\",\n  \"model\": \"Test model\",\n  \"year\": 2020\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/auctions"
+      }
+    },
+    {
+      "name": "B7: Personbil startpris 9999.99 (< min 10000) → 400 [GAP]",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": { "type": "text/javascript", "exec": [
+            "const now = new Date();",
+            "pm.collectionVariables.set('startTime', new Date(now.getTime() + 3600000).toISOString());",
+            "pm.collectionVariables.set('endTime', new Date(now.getTime() + 7200000).toISOString());",
+            "pm.collectionVariables.set('auctionName', 'B7 personbil ' + Date.now());"
+          ] }
+        },
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "// [GAP] B7 saknas + P0 (vehicle_id) -> förväntas 500, inte 400.",
+            "pm.test('B7: startpris under kategori-minimum förkastas (400) enligt spec', function () {",
+            "  pm.response.to.have.status(400);",
+            "});"
+          ] }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"name\": \"{{auctionName}}\",\n  \"startTime\": \"{{startTime}}\",\n  \"endTime\": \"{{endTime}}\",\n  \"startPrice\": 9999.99,\n  \"description\": \"B7 test - personbil under minimum\",\n  \"model\": \"Test model\",\n  \"year\": 2020\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/auctions"
+      }
+    },
+    {
+      "name": "B7: Personbil startpris 10000 (= min) → 201 [GAP]",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": { "type": "text/javascript", "exec": [
+            "const now = new Date();",
+            "pm.collectionVariables.set('startTime', new Date(now.getTime() + 3600000).toISOString());",
+            "pm.collectionVariables.set('endTime', new Date(now.getTime() + 7200000).toISOString());",
+            "pm.collectionVariables.set('auctionName', 'B7 personbil ' + Date.now());"
+          ] }
+        },
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "// [GAP] P0 (vehicle_id) -> förväntas 500, inte 201.",
+            "pm.test('B7: startpris på kategori-minimum accepteras (201) enligt spec', function () {",
+            "  pm.response.to.have.status(201);",
+            "});"
+          ] }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"name\": \"{{auctionName}}\",\n  \"startTime\": \"{{startTime}}\",\n  \"endTime\": \"{{endTime}}\",\n  \"startPrice\": 10000,\n  \"description\": \"B7 test - personbil på minimum\",\n  \"model\": \"Test model\",\n  \"year\": 2020\n}", "options": { "raw": { "language": "json" } } },
+        "url": "{{baseUrl}}/api/auctions"
+      }
+    },
+    {
+      "name": "9. Städa: logga ut",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/api/auth/login"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.test('loggar ut (204)', function () {",
+            "  pm.response.to.have.status(204);",
+            "});"
+          ] }
+        }
+      ]
+    }
+  ]
+}

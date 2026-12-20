@@ -1,0 +1,91 @@
+{
+  "info": {
+    "_postman_id": "b1b2c3d4-0004-4a1f-9a11-000000000b04",
+    "name": "C2/C3 - Auktionsstatus och vinnare",
+    "description": "Manuella Postman-tester för C2/C3:\n- C2: avslutad auktion UTAN bud = osåld -> status 'ended', winnerId null.\n- C3: avslutad auktion MED bud = såld -> status 'ended', winnerId = köparen på högsta bud.\n- Avbruten auktion med bud -> status 'cancelled', winnerId null (ingen vinnare).\n\nKRAVER körande databas (Database/script.sql + Database/seed.sql) och API:t igång. Ingår INTE i CI (CI saknar databas).\n\nKör lokalt:\n  newman run postman/auction-status-winner.postman_collection.json --environment postman/local.postman_environment.json\n\nMETOD (spec-baserat): [OK] = spekat och kod överens. [GAP] = regeln saknas i koden; testet förväntas FEJLA.\n\nAnvänder seedade auktioner (fasta id:n, se seed.sql):\n- Auktion 6: ended, INGA bud -> status 'ended', winnerId null (C2 osåld).\n- Auktion 5: ended, 3 bud (högsta 14000, köpare 4) -> status 'ended', winnerId 4 (C3 såld).\n- Auktion 7: cancelled, 1 bud -> status 'cancelled', winnerId null (avbruten, ingen vinnare).\n\nOBS: kräver att API:t är bygd från en kod som har C1 (GetStatus + status/ended/winnerId i detaljendpunkt GET /api/auctions/{id}). En lokal dev-gren före den mergen saknar detta och testerna ger då 404/missing field.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" }
+  ],
+  "item": [
+    {
+      "name": "C2: Auktion 6 (ended, inga bud) → status 'ended', winnerId null [OK]",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/auctions/6"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.test('status är ended', function () {",
+            "  pm.expect(pm.response.json().status).to.eql('ended');",
+            "});",
+            "pm.test('ended är true', function () {",
+            "  pm.expect(pm.response.json().ended).to.eql(true);",
+            "});",
+            "pm.test('winnerId är null (osåld - inga bud)', function () {",
+            "  pm.expect(pm.response.json().winnerId).to.eql(null);",
+            "});",
+            "pm.test('currentPrice är null (inga bud)', function () {",
+            "  pm.expect(pm.response.json().currentPrice).to.eql(null);",
+            "});"
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "C3: Auktion 5 (ended, med bud) → status 'ended', winnerId satt [OK]",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/auctions/5"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.test('status är ended', function () {",
+            "  pm.expect(pm.response.json().status).to.eql('ended');",
+            "});",
+            "pm.test('ended är true', function () {",
+            "  pm.expect(pm.response.json().ended).to.eql(true);",
+            "});",
+            "pm.test('winnerId är köpare 4 (högsta bud 14000)', function () {",
+            "  pm.expect(pm.response.json().winnerId).to.eql(4);",
+            "});",
+            "pm.test('currentPrice är 14000 (högsta bud)', function () {",
+            "  pm.expect(pm.response.json().currentPrice).to.eql(14000);",
+            "});"
+          ] }
+        }
+      ]
+    },
+    {
+      "name": "C3: Auktion 7 (cancelled, med bud) → status 'cancelled', winnerId null [OK]",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/auctions/7"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": { "type": "text/javascript", "exec": [
+            "pm.test('status är cancelled', function () {",
+            "  pm.expect(pm.response.json().status).to.eql('cancelled');",
+            "});",
+            "pm.test('ended är false (avbruten räknas inte som avslutad)', function () {",
+            "  pm.expect(pm.response.json().ended).to.eql(false);",
+            "});",
+            "pm.test('winnerId är null trots att det fanns ett bud', function () {",
+            "  pm.expect(pm.response.json().winnerId).to.eql(null);",
+            "});"
+          ] }
+        }
+      ]
+    }
+  ]
+}
