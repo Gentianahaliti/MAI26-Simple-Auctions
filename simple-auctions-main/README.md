@@ -313,7 +313,7 @@ dotnet test
 
 ## CI/CD
 
-**`ci.yml`** – körs vid PR mot `dev` och push till `dev`:
+**`ci.yml`** – körs vid PR mot `dev` eller `main` och push till dessa brancher:
 
 1. Bygg (.NET 10)
 2. `dotnet test` – enhets-, integrations- och API-tester mot databasen som
@@ -325,8 +325,10 @@ dotnet test
 4. Sparar testresultat som TRX-artifakt (bevaras 7 dagar)
 5. CodeQL-statisk analys (separat jobb)
 
-**`dependency-review.yml`** – blockerar PR:er som introducerar beroenden med
-kända sårbarheter (severity ≥ high).
+**`dependency-review.yml`** – körs vid PR mot `dev` eller `main` och
+underkänns om PR:en introducerar beroenden med kända sårbarheter
+(severity ≥ high). För att hindra merge måste kontrollen även vara
+obligatorisk i branchens regler.
 
 **Driftsättning:** `Dockerfile` (multi-stage, .NET 10, port 10000) byggs och
 driftsätts till Render.
